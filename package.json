@@ -1,0 +1,12 @@
+{
+  "name": "mate-of-war",
+  "version": "0.2.0",
+  "description": "Mate of War - prototype jeu de cartes plateau multijoueur 2 joueurs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
