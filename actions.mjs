@@ -547,6 +547,7 @@ var MAPS = {
   ])
 };
 var BASE_HP2 = 24;
+var TURN_LIMIT_MS = 3 * 60 * 1000;
 var key = (c, r) => `${c},${r}`;
 var mapOf = (room) => MAPS[room.mapSize ?? "moyen"];
 var inMap = (room, c, r) => {
@@ -664,6 +665,8 @@ async function authPlayer(ctx, code, token) {
   const idx = room.players.findIndex((p) => p.tokenHash === hash);
   if (idx < 0)
     throw new Error("Tu n'es pas dans ce salon.");
+  if (applyTurnTimeout(room))
+    await saveRoom(ctx, room);
   return { room, idx };
 }
 function pushLog(room, text, meta) {
@@ -727,6 +730,9 @@ function viewFor(room, me) {
     isHost: me === 0,
     turn: room.turn,
     turnNumber: room.turnNumber,
+    turnDeadline: room.phase === "jeu" ? room.turnDeadline ?? null : null,
+    turnLimitMs: TURN_LIMIT_MS,
+    serverNow: Date.now(),
     winner: room.winner,
     winReason: room.winReason,
     baseHp2: room.baseHp2,
@@ -818,6 +824,9 @@ var viewSchema = z.object({
   isHost: z.boolean(),
   turn: z.number(),
   turnNumber: z.number(),
+  turnDeadline: z.number().nullable(),
+  turnLimitMs: z.number(),
+  serverNow: z.number(),
   winner: z.number().nullable(),
   winReason: z.string(),
   baseHp2: z.tuple([z.number(), z.number()]),
@@ -966,6 +975,7 @@ function checkEnd(room) {
     return;
   const finish = (winner, reason) => {
     room.phase = "fini";
+    room.turnDeadline = null;
     room.winner = winner;
     room.winReason = reason;
     pushLog(room, reason);
@@ -1061,6 +1071,7 @@ function startTurn(room, playerIdx, firstTurn) {
   if (!p)
     return;
   room.turn = playerIdx;
+  room.turnDeadline = Date.now() + TURN_LIMIT_MS;
   for (const u of room.units) {
     if (u.owner === playerIdx) {
       u.moved = false;
@@ -1088,6 +1099,21 @@ function startTurn(room, playerIdx, firstTurn) {
       pushLog(room, `\uD83C\uDCCF ${p.name} pioche une carte.`);
     }
   }
+}
+function applyTurnTimeout(room) {
+  if (room.phase !== "jeu")
+    return false;
+  if (room.turnDeadline == null) {
+    room.turnDeadline = Date.now() + TURN_LIMIT_MS;
+    return true;
+  }
+  if (Date.now() < room.turnDeadline)
+    return false;
+  const idx = room.turn;
+  pushLog(room, `⏰ Temps écoulé pour ${room.players[idx]?.name} (3 minutes max par tour) : fin de tour automatique !`);
+  pushEvent(room, "info", `⏰ Temps écoulé pour ${room.players[idx]?.name} !`, null, null, idx);
+  endTurnCore(room, idx);
+  return true;
 }
 function endTurnCore(room, idx) {
   checkEnd(room);
@@ -1865,7 +1891,7 @@ var Actions = {
     }
   }),
   endTurn: defineAction({
-    description: "Termine le tour : le joueur suivant produit ses pièces et pioche. En Match à mort, terminer avec 0 unité déployée compte 1 tour sans soldat (défaite à 2 tours consécutifs).",
+    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant produit ses pièces et pioche. En Match à mort, terminer avec 0 unité déployée compte 1 tour sans soldat (défaite à 2 tours consécutifs).",
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -1885,6 +1911,7 @@ var Actions = {
       if (room.phase !== "jeu")
         throw new Error("Aucune partie en cours.");
       room.phase = "fini";
+      room.turnDeadline = null;
       room.winner = idx === 0 ? 1 : 0;
       room.winReason = `\uD83C\uDFF3️ ${room.players[idx]?.name} abandonne : ${room.players[room.winner]?.name} gagne !`;
       pushLog(room, room.winReason);
@@ -1904,6 +1931,7 @@ var Actions = {
       if (room.phase === "lobby")
         throw new Error("Vous êtes déjà dans le lobby.");
       room.phase = "lobby";
+      room.turnDeadline = null;
       room.units = [];
       room.winner = null;
       room.winReason = "";
