@@ -547,6 +547,204 @@ var MAPS = {
     ["barbeles", 10, 7]
   ])
 };
+var ORIENTATION_LABEL = {
+  verticale: "rivière verticale",
+  diagonale: "rivière en diagonale",
+  horizontale: "rivière horizontale"
+};
+var ELEMENT_PAIRS = {
+  petit: { foret: 2, caisses: 2, tranchee: 1, rocher: 1, cratere: 2, barbeles: 2 },
+  moyen: { foret: 4, caisses: 3, rocher: 2, ruines: 1, tranchee: 1, cratere: 2, barbeles: 3 },
+  grand: { foret: 5, tranchee: 3, rocher: 4, ruines: 3, caisses: 4, cratere: 3, barbeles: 4 },
+  bataille: { foret: 6, tranchee: 3, rocher: 5, ruines: 3, caisses: 6, cratere: 6, barbeles: 6 }
+};
+var BRIDGE_TARGET = { petit: 1, moyen: 2, grand: 3, bataille: 3 };
+function hexNeighborsRaw(cols, rows, c, r) {
+  const dirs = r % 2 === 0 ? [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]] : [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]];
+  return dirs.map(([dc, dr]) => [c + (dc ?? 0), r + (dr ?? 0)]).filter(([nc, nr]) => nc >= 0 && nc < cols && nr >= 0 && nr < rows);
+}
+function validateGeneratedMap(map) {
+  const { cols, rows, spawnCols, elements, bases } = map;
+  const blocked = new Set(elements.filter((e) => e.blocks).map((e) => key(e.col, e.row)));
+  const bridges = elements.filter((e) => e.type === "pont");
+  if (bridges.length < 1)
+    return false;
+  for (const b of bridges) {
+    const open = hexNeighborsRaw(cols, rows, b.col, b.row).filter(([c, r]) => !blocked.has(key(c, r)));
+    if (open.length < 2)
+      return false;
+  }
+  const baseKeys = new Set(bases.map(([c, r]) => key(c, r)));
+  const free = (c, r) => !blocked.has(key(c, r)) && !baseKeys.has(key(c, r));
+  let totalFree = 0;
+  for (let c = 0;c < cols; c++)
+    for (let r = 0;r < rows; r++)
+      if (free(c, r))
+        totalFree++;
+  const start = [0, 0];
+  if (!free(start[0], start[1]))
+    return false;
+  const seen = new Set([key(start[0], start[1])]);
+  const queue = [start];
+  while (queue.length) {
+    const [c, r] = queue.pop() ?? start;
+    for (const [nc, nr] of hexNeighborsRaw(cols, rows, c, r)) {
+      const k = key(nc, nr);
+      if (!seen.has(k) && free(nc, nr)) {
+        seen.add(k);
+        queue.push([nc, nr]);
+      }
+    }
+  }
+  if (seen.size !== totalFree)
+    return false;
+  for (let p = 0;p < 2; p++) {
+    for (let i = 0;i < spawnCols; i++) {
+      const c = p === 0 ? i : cols - 1 - i;
+      for (let r = 0;r < rows; r++) {
+        if (baseKeys.has(key(c, r)))
+          continue;
+        if (!free(c, r) || !seen.has(key(c, r)))
+          return false;
+      }
+    }
+    const base = bases[p];
+    if (!base)
+      return false;
+    if (!hexNeighborsRaw(cols, rows, base[0], base[1]).some(([c, r]) => seen.has(key(c, r))))
+      return false;
+  }
+  if (elements.filter((e) => e.type === "foret").length < 4)
+    return false;
+  return true;
+}
+function generateRandomMap(size) {
+  const base = MAPS[size];
+  const { cols, rows, spawnCols } = base;
+  const mid = Math.floor(cols / 2);
+  const midRow = Math.floor(rows / 2);
+  const rot = (c, r) => [cols - 1 - c, rows - 1 - r];
+  const rand = (n) => Math.floor(Math.random() * n);
+  const pick = (arr) => arr[rand(arr.length)];
+  for (let attempt = 0;attempt < 300; attempt++) {
+    const roll = Math.random();
+    const orientation = roll < 0.4 ? "verticale" : roll < 0.75 ? "diagonale" : "horizontale";
+    const river = new Set;
+    const addRiver = (c, r) => {
+      river.add(key(c, r));
+      const [rc, rr] = rot(c, r);
+      river.add(key(rc, rr));
+    };
+    if (orientation === "horizontale") {
+      const maxOff = size === "petit" ? 1 : size === "moyen" ? 2 : size === "grand" ? 3 : 4;
+      let off = rand(2 * maxOff + 1) - maxOff;
+      for (let c = spawnCols;c <= cols - 1 - spawnCols; c++) {
+        const r = midRow + off;
+        addRiver(c, r);
+        const steps = [0, r % 2 === 0 ? 1 : -1].filter((d) => Math.abs(off + d) <= maxOff);
+        off += pick(steps) ?? 0;
+      }
+    } else {
+      const maxOff = size === "petit" ? 1 : size === "moyen" ? 2 : size === "grand" ? 3 : 4;
+      const drift = orientation === "diagonale" ? (size === "petit" ? 1 : size === "moyen" ? 2 : size === "grand" ? 3 : 4) * (Math.random() < 0.5 ? 1 : -1) : 0;
+      let off = orientation === "diagonale" ? -drift : rand(2 * maxOff + 1) - maxOff;
+      for (let r = 0;r < rows; r++) {
+        addRiver(mid + off, r);
+        const target = orientation === "diagonale" ? Math.round(-drift + 2 * drift * (r + 1) / Math.max(1, rows - 1)) : 0;
+        const steps = [0, r % 2 === 0 ? -1 : 1].filter((d) => Math.abs(off + d) <= maxOff);
+        steps.sort((a, b) => Math.abs(off + a - target) - Math.abs(off + b - target));
+        off += (Math.random() < 0.72 ? steps[0] : pick(steps)) ?? 0;
+      }
+    }
+    const bridgeCells = new Set;
+    const axisLen = orientation === "horizontale" ? cols : rows;
+    const spacing = size === "bataille" ? 4 : 3;
+    const candidates = [];
+    for (let i = 1;i < axisLen - 1; i++)
+      candidates.push(i);
+    for (let i = candidates.length - 1;i > 0; i--) {
+      const j = rand(i + 1);
+      [candidates[i], candidates[j]] = [candidates[j] ?? 0, candidates[i] ?? 0];
+    }
+    const chosen = [];
+    for (const pos of candidates) {
+      const count = chosen.reduce((n, p) => n + (p === axisLen - 1 - p ? 1 : 2), 0);
+      if (count >= BRIDGE_TARGET[size])
+        break;
+      if (chosen.some((p) => Math.abs(p - pos) < spacing || Math.abs(axisLen - 1 - p - pos) < spacing))
+        continue;
+      const hasRiver = [...river].some((k) => {
+        const [c, r] = k.split(",").map(Number);
+        return orientation === "horizontale" ? c === pos : r === pos;
+      });
+      if (hasRiver)
+        chosen.push(pos);
+    }
+    if (!chosen.length)
+      continue;
+    for (const k of river) {
+      const [c, r] = k.split(",").map(Number);
+      const pos = orientation === "horizontale" ? c : r;
+      if (pos !== undefined && chosen.some((p) => p === pos || axisLen - 1 - p === pos))
+        bridgeCells.add(k);
+    }
+    const occupied = new Set([...river]);
+    for (const [c, r] of base.bases)
+      occupied.add(key(c, r));
+    const elements = [];
+    const addElement = (type, c, r) => {
+      elements.push({ col: c, row: r, type, blocks: BLOCKING.includes(type), cover: COVER.includes(type) });
+      occupied.add(key(c, r));
+    };
+    for (const k of river) {
+      const [c, r] = k.split(",").map(Number);
+      if (c === undefined || r === undefined)
+        continue;
+      addElement(bridgeCells.has(k) ? "pont" : "riviere", c, r);
+    }
+    const nearBridge = (c, r) => hexNeighborsRaw(cols, rows, c, r).some(([nc, nr]) => bridgeCells.has(key(nc, nr)));
+    let placementOk = true;
+    for (const [type, pairs] of Object.entries(ELEMENT_PAIRS[size])) {
+      const wanted = Math.max(1, pairs + rand(3) - 1);
+      for (let i = 0;i < wanted; i++) {
+        let placed = false;
+        for (let t = 0;t < 80 && !placed; t++) {
+          let c = spawnCols + rand(cols - 2 * spawnCols);
+          let r = rand(rows);
+          if (type === "foret" && Math.random() < 0.4) {
+            const forests = elements.filter((e) => e.type === "foret");
+            const anchor = pick(forests);
+            if (anchor) {
+              const n = pick(hexNeighborsRaw(cols, rows, anchor.col, anchor.row));
+              if (n)
+                [c, r] = n;
+            }
+          }
+          const [rc, rr] = rot(c, r);
+          if (c === rc && r === rr)
+            continue;
+          if (c < spawnCols || c > cols - 1 - spawnCols)
+            continue;
+          if (occupied.has(key(c, r)) || occupied.has(key(rc, rr)))
+            continue;
+          if (BLOCKING.includes(type) && (nearBridge(c, r) || nearBridge(rc, rr)))
+            continue;
+          addElement(type, c, r);
+          addElement(type, rc, rr);
+          placed = true;
+        }
+        if (!placed)
+          placementOk = false;
+      }
+    }
+    if (!placementOk)
+      continue;
+    const map = { cols, rows, spawnCols, elements, bases: base.bases };
+    if (validateGeneratedMap(map))
+      return { map, orientation, bridges: elements.filter((e) => e.type === "pont").length };
+  }
+  return { map: base, orientation: "verticale", bridges: base.elements.filter((e) => e.type === "pont").length };
+}
 var BASE_HP2 = 24;
 var SIMPLE_VEHICLE_UNLOCK_ROUND = 4;
 var FACTORY_UNLOCK_ROUND = 4;
@@ -561,7 +759,7 @@ var isDeployLocked = (def, round) => {
   return unlock !== null && round < unlock;
 };
 var key = (c, r) => `${c},${r}`;
-var mapOf = (room) => MAPS[room.mapSize ?? "moyen"];
+var mapOf = (room) => room.map ?? MAPS[room.mapSize ?? "moyen"];
 var inMap = (room, c, r) => {
   const m = mapOf(room);
   return c >= 0 && c < m.cols && r >= 0 && r < m.rows;
@@ -1705,6 +1903,8 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
 function startGameCore(room) {
   if (room.solo && room.players[1])
     room.players[1].deck = [...AI_DECKS[room.mode]];
+  const generated = generateRandomMap(room.mapSize ?? "moyen");
+  room.map = generated.map;
   room.phase = "jeu";
   room.units = [];
   room.lastFx = null;
@@ -1723,6 +1923,7 @@ function startGameCore(room) {
     p.hand = pile.splice(0, 4);
     p.drawPile = pile;
   }
+  pushLog(room, `\uD83D\uDDFA️ Nouvelle map aléatoire équilibrée : ${ORIENTATION_LABEL[generated.orientation]}, ${generated.bridges} pont${generated.bridges > 1 ? "s" : ""} traversable${generated.bridges > 1 ? "s" : ""}, terrain symétrique des deux côtés.`);
   pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) et usine au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : `\uD83D\uDC80 ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé = défaite. Pioche sans recharge : les cartes détruites ne reviennent pas.`}`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
@@ -2373,8 +2574,9 @@ var RawActions = {
       if (room.phase !== "lobby")
         throw new Error("La taille de la map se choisit dans le lobby.");
       room.mapSize = args.mapSize;
+      room.map = undefined;
       const labels = { petit: "Petit", moyen: "Moyen", grand: "Grand", bataille: "Champ de bataille" };
-      pushLog(room, `\uD83D\uDDFA️ Taille de la map : ${labels[args.mapSize]} (${mapOf(room).cols}×${mapOf(room).rows}).`);
+      pushLog(room, `\uD83D\uDDFA️ Taille de la map : ${labels[args.mapSize]} (${mapOf(room).cols}×${mapOf(room).rows}). Map aléatoire équilibrée générée au lancement de la partie.`);
       await saveRoom(ctx, room);
       return { view: viewFor(room, idx) };
     }
