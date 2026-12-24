@@ -548,8 +548,9 @@ var MAPS = {
 };
 var BASE_HP2 = 24;
 var TURN_LIMIT_MS = 3 * 60 * 1000;
-var SIMPLE_VEHICLE_UNLOCK_ROUND = 8;
-var HEAVY_VEHICLE_UNLOCK_ROUND = 12;
+var SIMPLE_VEHICLE_UNLOCK_ROUND = 4;
+var HEAVY_VEHICLE_UNLOCK_ROUND = 7;
+var baseIncomeForRound = (round) => Math.min(45, 25 + 5 * Math.floor(Math.max(0, round - 1) / 2));
 var SIMPLE_VEHICLES = new Set(["jeep", "camion-ravitaillement", "tank-leger"]);
 var vehicleUnlockRound = (def) => SIMPLE_VEHICLES.has(def.id) ? SIMPLE_VEHICLE_UNLOCK_ROUND : HEAVY_VEHICLE_UNLOCK_ROUND;
 var key = (c, r) => `${c},${r}`;
@@ -623,7 +624,7 @@ function normalizeTransport(room) {
   }
 }
 function newPlayer(name, tokenHash) {
-  return { name, tokenHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], emptyTurns: 0 };
+  return { name, tokenHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], discardPile: [], turnsStarted: 0, emptyTurns: 0 };
 }
 async function hashToken(token) {
   const data = new TextEncoder().encode(token);
@@ -676,8 +677,11 @@ async function loadRoom(ctx, code) {
     }
     room.lastFx ??= null;
     room.nextFxId ??= 1;
-    for (const p of room.players)
+    room.players.forEach((p, i) => {
       p.emptyTurns ??= 0;
+      p.discardPile ??= [];
+      p.turnsStarted ??= room.phase === "lobby" ? 0 : i === 0 ? room.turnNumber : room.turn === 1 ? room.turnNumber : Math.max(0, room.turnNumber - 1);
+    });
     for (const u of room.units) {
       u.grenadeCooldown ??= 0;
       u.healCooldown ??= 0;
@@ -754,7 +758,7 @@ async function authPlayer(ctx, code, token, presence = "present") {
   return { room, idx };
 }
 function pushLog(room, text, meta) {
-  const entry = meta ? { text, actor: meta.actor, col: meta.col, row: meta.row, hideFrom: meta.hideFrom ?? null } : { text, actor: null, col: null, row: null, hideFrom: null };
+  const entry = meta ? { text, actor: meta.actor, col: meta.col ?? null, row: meta.row ?? null, hideFrom: meta.hideFrom ?? null, privateTo: meta.privateTo ?? null } : { text, actor: null, col: null, row: null, hideFrom: null, privateTo: null };
   room.log = [...room.log.slice(-59), entry];
 }
 function pushEvent(room, kind, text, dice, cell, actor = null, dmg2 = null) {
@@ -841,6 +845,8 @@ function viewFor(room, me) {
       hand: i === me ? p.hand : [],
       handCount: p.hand.length,
       drawCount: p.drawPile.length,
+      discardCount: p.discardPile?.length ?? 0,
+      nextIncome: i === me ? baseIncomeForRound(room.turnNumber + 1) + room.units.filter((u) => u.owner === i).reduce((sum, u) => sum + (cardById(u.cardId)?.produces ?? 0), 0) : null,
       emptyTurns: p.emptyTurns ?? 0
     })),
     units: room.units.filter((u) => !isEmbarked(u) && (u.owner === me || visibleSet.has(key(u.col, u.row)))).map((u) => {
@@ -875,15 +881,32 @@ function viewFor(room, me) {
         })()
       };
     }),
-    log: room.log.flatMap((entry) => {
-      if (typeof entry === "string")
-        return [];
-      if (entry.hideFrom === me && entry.col !== null && entry.row !== null && !visibleSet.has(key(entry.col, entry.row)))
-        return [];
-      if (entry.actor === null || entry.actor === me || entry.col === null || entry.row === null)
-        return [entry.text];
-      return [visibleSet.has(key(entry.col, entry.row)) ? entry.text : "\uD83C\uDF2B️ Action ennemie dans le brouillard."];
-    }),
+    log: (() => {
+      const out = [];
+      let hiddenRun = 0;
+      const flushHidden = () => {
+        if (hiddenRun === 1)
+          out.push("\uD83C\uDF2B️ 1 action ennemie dans le brouillard — détails cachés.");
+        else if (hiddenRun > 1)
+          out.push(`\uD83C\uDF2B️ ${hiddenRun} actions ennemies dans le brouillard — détails cachés.`);
+        hiddenRun = 0;
+      };
+      for (const entry of room.log) {
+        if (typeof entry === "string")
+          continue;
+        if (entry.hideFrom === me && entry.col !== null && entry.row !== null && !visibleSet.has(key(entry.col, entry.row)))
+          continue;
+        const isHiddenFoe = entry.actor !== null && entry.actor !== me && (entry.privateTo !== null && entry.privateTo !== undefined && entry.privateTo !== me || entry.col !== null && entry.row !== null && !visibleSet.has(key(entry.col, entry.row)));
+        if (isHiddenFoe) {
+          hiddenRun++;
+          continue;
+        }
+        flushHidden();
+        out.push(entry.text);
+      }
+      flushHidden();
+      return out;
+    })(),
     lastEvent: (() => {
       const ev = room.lastEvent;
       if (!ev)
@@ -982,6 +1005,8 @@ var viewSchema = z.object({
     hand: z.array(z.string()),
     handCount: z.number(),
     drawCount: z.number(),
+    discardCount: z.number(),
+    nextIncome: z.number().nullable(),
     emptyTurns: z.number()
   })),
   units: z.array(z.object({
@@ -1103,12 +1128,12 @@ function checkEnd(room) {
     for (let i = 0;i < 2; i++) {
       if ((room.players[i]?.emptyTurns ?? 0) >= 2) {
         const w = i === 0 ? 1 : 0;
-        return finish(w, `${room.players[i]?.name} est resté 2 tours de suite sans aucun soldat déployé : ${room.players[w]?.name} gagne le match à mort !`);
+        return finish(w, `${room.players[i]?.name} est resté 2 tours de suite sans aucun soldat déployé alors qu'il pouvait déployer une carte : ${room.players[w]?.name} gagne le match à mort !`);
       }
     }
     return;
   }
-  const exhausted = room.players.map((p, i) => p.hand.length === 0 && p.drawPile.length === 0 && !room.units.some((u) => u.owner === i));
+  const exhausted = room.players.map((p, i) => p.hand.length === 0 && p.drawPile.length === 0 && (p.discardPile?.length ?? 0) === 0 && !room.units.some((u) => u.owner === i));
   if (exhausted[0] && exhausted[1]) {
     if (room.baseHp2[0] === room.baseHp2[1])
       return finish(-1, "Plus aucune carte des deux côtés, bases à égalité : match nul !");
@@ -1135,6 +1160,11 @@ function removeDead(room, hideFrom) {
     if (passengerDeaths.has(u.uid))
       continue;
     pushLog(room, `\uD83D\uDC80 ${cardById(u.cardId)?.name} de ${room.players[u.owner]?.name} est détruit.`, { actor: u.owner, col: u.col, row: u.row, hideFrom: u.owner === hideFrom ? undefined : hideFrom });
+  }
+  for (const u of dead) {
+    const owner = room.players[u.owner];
+    if (owner)
+      (owner.discardPile ??= []).push(u.cardId);
   }
   room.units = room.units.filter((u) => u.hp2 > 0);
   normalizeTransport(room);
@@ -1199,10 +1229,31 @@ function explode(room, attacker, target, dmg2) {
   removeDead(room, attacker.owner);
   return hits;
 }
+function deployableDefs(room, idx) {
+  const p = room.players[idx];
+  if (!p)
+    return [];
+  const freeSpawn = spawnCells(room, idx).some(([c, r]) => !cellBlocked(room, c, r));
+  if (!freeSpawn)
+    return [];
+  return p.hand.map((id) => cardById(id)).filter((def) => !!def && def.kind !== "soin" && def.cost <= p.coins && (def.kind !== "vehicule" || room.turnNumber >= vehicleUnlockRound(def)));
+}
+var hasDeployableCard = (room, idx) => deployableDefs(room, idx).length > 0;
+function shuffleInPlace(pile) {
+  for (let i = pile.length - 1;i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pile[i] ?? "";
+    pile[i] = pile[j] ?? "";
+    pile[j] = tmp;
+  }
+  return pile;
+}
 function startTurn(room, playerIdx, firstTurn) {
   const p = room.players[playerIdx];
   if (!p)
     return;
+  const isFirstTurn = firstTurn || (p.turnsStarted ?? 0) === 0;
+  p.turnsStarted = (p.turnsStarted ?? 0) + 1;
   room.turn = playerIdx;
   room.jeepTransportUsedTurn = null;
   room.turnDeadline = Date.now() + TURN_LIMIT_MS;
@@ -1211,28 +1262,33 @@ function startTurn(room, playerIdx, firstTurn) {
       u.moved = false;
       u.attacked = false;
       u.attacksUsed = 0;
-      if (!firstTurn && (u.grenadeCooldown ?? 0) > 0) {
+      if (!isFirstTurn && (u.grenadeCooldown ?? 0) > 0) {
         u.grenadeCooldown--;
         if (u.grenadeCooldown === 0)
           pushLog(room, `\uD83D\uDCA3 La grenade du Grenadier de ${p.name} est de nouveau prête !`, { actor: playerIdx, col: u.col, row: u.row });
       }
-      if (!firstTurn && (u.healCooldown ?? 0) > 0) {
+      if (!isFirstTurn && (u.healCooldown ?? 0) > 0) {
         u.healCooldown--;
         if (u.healCooldown === 0)
           pushLog(room, `${u.cardId === "ingenieur" ? "\uD83D\uDD27 La réparation de l'Ingénieur" : "\uD83E\uDE79 Le soin du Médecin"} de ${p.name} est de nouveau prêt${u.cardId === "ingenieur" ? "e" : ""} !`, { actor: playerIdx, col: u.col, row: u.row });
       }
     }
   }
-  if (!firstTurn) {
+  if (!isFirstTurn) {
     const producers = room.units.filter((u) => u.owner === playerIdx && (cardById(u.cardId)?.produces ?? 0) > 0).map((u) => `${cardById(u.cardId)?.name} +${cardById(u.cardId)?.produces}`);
     const production = room.units.filter((u) => u.owner === playerIdx).reduce((sum, u) => sum + (cardById(u.cardId)?.produces ?? 0), 0);
-    p.coins += 10 + production;
-    pushLog(room, `\uD83E\uDE99 ${p.name} produit ${10 + production} pièces (base 10${production ? ` + ${production} de production : ${producers.join(", ")}` : ""}).`);
-    const drawn = p.drawPile.pop();
-    if (drawn) {
-      p.hand.push(drawn);
-      pushLog(room, `\uD83C\uDCCF ${p.name} pioche une carte.`);
+    const baseIncome = baseIncomeForRound(room.turnNumber);
+    p.coins += baseIncome + production;
+    let reshuffled = 0;
+    if (p.drawPile.length === 0 && (p.discardPile?.length ?? 0) > 0) {
+      reshuffled = p.discardPile?.length ?? 0;
+      p.drawPile = shuffleInPlace([...p.discardPile ?? []]);
+      p.discardPile = [];
     }
+    const drawn = p.drawPile.pop();
+    if (drawn)
+      p.hand.push(drawn);
+    pushLog(room, `\uD83E\uDE99 ${p.name} reçoit ${baseIncome + production} pièces (revenu ${baseIncome}${production ? ` + production ${production} : ${producers.join(", ")}` : ""})` + `${reshuffled ? ` · ♻️ défausse remélangée dans la pioche (${reshuffled} carte${reshuffled > 1 ? "s" : ""})` : ""}` + `${drawn ? " · \uD83C\uDCCF pioche 1 carte" : " · \uD83C\uDCCF pioche vide"}.`, { actor: playerIdx, privateTo: playerIdx });
   }
 }
 function applyTurnTimeout(room) {
@@ -1270,19 +1326,22 @@ function endTurnCore(room, idx) {
   if (room.mode === "mort" && p) {
     if (room.units.some((u) => u.owner === idx)) {
       p.emptyTurns = 0;
-    } else {
+    } else if (hasDeployableCard(room, idx)) {
       p.emptyTurns = (p.emptyTurns ?? 0) + 1;
       if (p.emptyTurns < 2)
-        pushLog(room, `⚠️ ${p.name} termine son tour sans aucun soldat déployé (${p.emptyTurns}/2) : encore un tour comme ça et c'est perdu ! Il peut encore invoquer au prochain tour.`);
+        pushLog(room, `⚠️ ${p.name} termine son tour sans aucun soldat déployé alors qu'il pouvait déployer (${p.emptyTurns}/2) : encore un tour comme ça et c'est perdu !`);
       checkEnd(room);
       if (room.phase !== "jeu")
         return;
+    } else {
+      p.emptyTurns = 0;
+      pushLog(room, `\uD83D\uDEE1️ ${p.name} n'a aucun soldat mais aucune carte déployable ce tour : pas de défaite, le revenu et la pioche du prochain tour peuvent débloquer la situation.`, { actor: idx, privateTo: idx });
     }
   }
   const next = idx === 0 ? 1 : 0;
   if (next === 0) {
     room.turnNumber++;
-    pushLog(room, room.turnNumber === SIMPLE_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE99 Round ${room.turnNumber} : véhicules simples débloqués (Jeep, camion, tank léger) ! Tank lourd, hélicoptère et drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber === HEAVY_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE81 Round ${room.turnNumber} : tank lourd, hélicoptère et drone débloqués ! Tous les véhicules sont disponibles.` : `\uD83D\uDD04 Round ${room.turnNumber} !${room.turnNumber < SIMPLE_VEHICLE_UNLOCK_ROUND ? ` Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber < HEAVY_VEHICLE_UNLOCK_ROUND ? ` Tank lourd, hélicoptère et drone débloqués au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : ""}`);
+    pushLog(room, room.turnNumber === SIMPLE_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE99 Round ${room.turnNumber} : véhicules simples débloqués (Jeep, camion, tank léger) ! Tank lourd, hélicoptère et drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber === HEAVY_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE81 Round ${room.turnNumber} : tank lourd, hélicoptère et drone débloqués ! Tous les véhicules sont disponibles.` : `\uD83D\uDD04 Round ${room.turnNumber} · revenu de base ${baseIncomeForRound(room.turnNumber)} pièces.`);
   }
   pushLog(room, `\uD83D\uDD1A ${room.players[idx]?.name} termine son tour.`);
   pushFx(room, { actor: idx, type: "fin-tour", cardId: null, fromCol: null, fromRow: null, col: null, row: null, blastRadius: 0, hits: [] });
@@ -1426,6 +1485,7 @@ function performMedkit(room, idx, handIndex, col, row) {
   const healed2 = Math.min(2, maxHp2 - patient.hp2);
   p.coins -= def.cost;
   p.hand.splice(handIndex, 1);
+  (p.discardPile ??= []).push("medkit");
   patient.hp2 += healed2;
   pushLog(room, `\uD83E\uDE79 ${p.name} utilise un Medkit sur ${patientDef?.name} : +${hearts(healed2)} cœur(s) pour ${def.cost} pièces.`, { actor: idx, col, row });
   pushEvent(room, "info", `\uD83E\uDE79 Medkit ! ${patientDef?.name} +${hearts(healed2)} cœur(s)`, null, [col, row], idx, -healed2);
@@ -1595,23 +1655,19 @@ function startGameCore(room) {
   for (const p of room.players) {
     p.coins = 100;
     p.emptyTurns = 0;
-    const pile = [...p.deck];
-    for (let i = pile.length - 1;i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = pile[i] ?? "";
-      pile[i] = pile[j] ?? "";
-      pile[j] = tmp;
-    }
+    p.turnsStarted = 0;
+    p.discardPile = [];
+    const pile = shuffleInPlace([...p.deck]);
     p.hand = pile.splice(0, 4);
     p.drawPile = pile;
   }
-  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! Chaque joueur débute avec 100 pièces. Round 1 : véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND} (1 round = les 2 joueurs ont joué 1 tour).`);
+  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. Pioche vide : la défausse est remélangée dedans.`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
 var AI_DECKS = {
-  mort: ["soldat-premier-regiment", "eclaireur", "sniper", "mitrailleur", "soldat-elite", "jeep", "drone", "tank-leger"],
-  destruction: ["jeep", "mitrailleur", "soldat-elite", "grenadier", "lance-roquettes", "mortier", "sniper", "drone"]
+  mort: ["soldat-premier-regiment", "eclaireur", "sniper", "mitrailleur", "medecin", "jeep", "camion-ravitaillement", "drone"],
+  destruction: ["grenadier", "lance-roquettes", "mortier", "eclaireur", "ingenieur", "jeep", "tank-leger", "helicoptere"]
 };
 var effectiveProfile2 = (def, kind, target, attacksUsed = 0) => {
   const profile = damageProfile(def, kind, attacksUsed);
@@ -1651,11 +1707,25 @@ function aiBestAttack(room) {
     if (best.fallbackOnly === cand.fallbackOnly && cand.score > best.score)
       best = cand;
   };
+  const roleBonus = (target) => {
+    const d = cardById(target.cardId);
+    if (!d)
+      return 0;
+    if (d.id === "medecin" || d.id === "ingenieur")
+      return 18;
+    if (d.produces > 0)
+      return 16;
+    if (d.id === "drone" || d.id === "eclaireur")
+      return 14;
+    if (d.id === "sniper" || d.id === "mortier" || d.id === "lance-roquettes")
+      return 11;
+    return 0;
+  };
   const singleScore = (def, kind, target, attacksUsed = 0) => {
     const profile = effectiveProfile2(def, kind, target, attacksUsed);
     const expected = Math.min(expectedAmount2(profile), target.hp2);
     const kill = killChance(room, profile, target);
-    return expected * (7 + targetValue(target) / 14) + kill * (34 + targetValue(target) * 0.45);
+    return expected * (7 + targetValue(target) / 14) + kill * (34 + targetValue(target) * 0.45) + kill * roleBonus(target) + expected * roleBonus(target) / 10;
   };
   for (const unit of room.units.filter((u) => u.owner === ai && !u.attacked && !isEmbarked(u))) {
     const def = cardById(unit.cardId);
@@ -1859,7 +1929,20 @@ function aiPlayStep(room) {
         return;
       if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
         return;
-      let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 8 ? 7 : 3) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? 10 : 0);
+      let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 7 ? 6 : 2.5) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? 10 : 0);
+      if (def.kind === "vehicule" && room.turnNumber === vehicleUnlockRound(def))
+        score += 18;
+      if (def.produces > 0 && combatAllies >= 2)
+        score += 14;
+      if (def.id === "medecin" && wounded)
+        score += 20;
+      if (def.id === "ingenieur" && allies.some((u) => cardById(u.cardId)?.kind === "vehicule" && u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2))
+        score += 20;
+      if (allies.length === 0)
+        score += 30 + Math.max(0, 90 - def.cost) / 5;
+      const soonVehicle = p.hand.map((id) => cardById(id)).find((d) => d?.kind === "vehicule" && vehicleUnlockRound(d) === room.turnNumber + 1 && d.cost <= p.coins + baseIncomeForRound(room.turnNumber + 1));
+      if (soonVehicle && def.kind !== "vehicule" && allies.length >= 2 && p.coins - def.cost < soonVehicle.cost)
+        score -= 42;
       const hasSpotter = allies.some((u) => (cardById(u.cardId)?.vision ?? 0) >= 4);
       const needsSpotter = (d) => !!d && d.id !== "mortier" && d.range > d.vision + 1;
       const hasLongRange = allies.some((u) => needsSpotter(cardById(u.cardId)));
@@ -1875,7 +1958,8 @@ function aiPlayStep(room) {
         score += 18;
       if (def.id === "jeep" && allies.some((u) => isSoldierDef(cardById(u.cardId)) && (cardById(u.cardId)?.move ?? 2) <= 1))
         score += 16;
-      const foeArmored = room.units.some((u) => u.owner !== ai && isArmored(cardById(u.cardId)));
+      const aiVisibleNow = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
+      const foeArmored = room.units.some((u) => u.owner !== ai && !isEmbarked(u) && aiVisibleNow.has(key(u.col, u.row)) && isArmored(cardById(u.cardId)));
       if (foeArmored && (def.explosive || def.explosiveAbility || hasAntiArmorBonus(def)))
         score += 16;
       if (allies.length === 0 && expectedAmount2(def.damage2) <= 1 && !def.heal2)
@@ -1887,8 +1971,21 @@ function aiPlayStep(room) {
     });
     if (bestHand >= 0) {
       const chosen = cardById(p.hand[bestHand] ?? "");
-      const stayBack = !!chosen && (chosen.produces > 0 || chosen.range >= 4 || chosen.vision >= 4 || !!chosen.heal2);
-      const cell = [...freeSpawn].sort((a, b) => (stayBack ? b[0] - a[0] : a[0] - b[0]) || Math.abs(a[1] - Math.floor(mapOf(room).rows / 2)) - Math.abs(b[1] - Math.floor(mapOf(room).rows / 2)))[0];
+      const stayBack = !!chosen && (chosen.produces > 0 || chosen.range >= 4 || !!chosen.heal2);
+      const aiVisibleSpawn = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
+      const visibleFoesSpawn = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisibleSpawn.has(key(u.col, u.row)));
+      const cellScore = ([c, r]) => {
+        let score = -Math.abs(r - Math.floor(mapOf(room).rows / 2)) * 0.7;
+        score += stayBack ? c * 1.4 : -c * 1.4;
+        if (isCover(room, c, r))
+          score += chosen && chosen.hp <= 3 ? 5 : 3;
+        if (chosen && chosen.vision >= 4)
+          score += -c * 0.8;
+        if (chosen && (chosen.hp <= 3 || chosen.heal2 || chosen.produces > 0) && visibleFoesSpawn.some((f) => hexDist([c, r], [f.col, f.row]) <= (cardById(f.cardId)?.range ?? 1)))
+          score -= 8;
+        return score;
+      };
+      const cell = [...freeSpawn].sort((a, b) => cellScore(b) - cellScore(a))[0];
       if (cell) {
         performSummon(room, ai, bestHand, cell[0], cell[1]);
         return;
@@ -1977,8 +2074,32 @@ function aiPlayStep(room) {
         gain = 0.12 - Math.abs(r - objective[1]) * 0.01;
       if (isCover(room, c, r))
         gain += 0.4;
-      if (def.hp <= 3 && visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= (cardById(f.cardId)?.range ?? 1)))
+      if (!unit.attacked && def.range > 0 && visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= def.range))
+        gain += 1.6;
+      if (def.vision >= 3) {
+        let fresh = 0;
+        for (let cc = Math.max(0, c - def.vision);cc <= Math.min(mapOf(room).cols - 1, c + def.vision); cc++)
+          for (let rr = Math.max(0, r - def.vision);rr <= Math.min(mapOf(room).rows - 1, r + def.vision); rr++)
+            if (hexDist([cc, rr], [c, r]) <= def.vision && !aiVisible.has(key(cc, rr)))
+              fresh++;
+        gain += Math.min(2.2, fresh * 0.08);
+      }
+      if (def.heal2 && room.units.some((u) => {
+        if (u.owner !== ai || u.uid === unit.uid || isEmbarked(u))
+          return false;
+        const kind = cardById(u.cardId)?.kind;
+        const rightKind = unit.cardId === "ingenieur" ? kind === "vehicule" : kind === "troupe" || kind === "explosif";
+        return rightKind && u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2 && hexDist([c, r], [u.col, u.row]) <= def.range;
+      }))
+        gain += 1.8;
+      const inFireNow = visibleFoes.some((f) => hexDist([unit.col, unit.row], [f.col, f.row]) <= (cardById(f.cardId)?.range ?? 1));
+      const inFireThere = visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= (cardById(f.cardId)?.range ?? 1));
+      if ((def.hp <= 3 || unit.hp2 <= 3) && inFireThere)
         gain -= 1.2;
+      if ((def.hp <= 3 || unit.hp2 <= 3 || def.heal2 || def.produces > 0) && inFireNow && !inFireThere)
+        gain += 1.5;
+      if (isCover(room, c, r) && inFireThere)
+        gain += 0.7;
       if (gain > 0 && (!bestMove || gain > bestMove.gain)) {
         bestMove = { unit, col: c, row: r, gain };
       }
@@ -2313,7 +2434,7 @@ var Actions = {
     }
   }),
   endTurn: defineAction({
-    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant produit ses pièces et pioche. En Match à mort, terminer avec 0 unité déployée compte 1 tour sans soldat (défaite à 2 tours consécutifs).",
+    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche, défausse remélangée si la pioche est vide. En Match à mort, terminer avec 0 unité alors qu'un déploiement était possible compte 1 tour sans soldat (défaite à 2 tours consécutifs) ; sans carte déployable, pas de défaite.",
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2364,6 +2485,8 @@ var Actions = {
         p.ready = !!p.isAI;
         p.hand = [];
         p.drawPile = [];
+        p.discardPile = [];
+        p.turnsStarted = 0;
         p.coins = 100;
         p.emptyTurns = 0;
       }
