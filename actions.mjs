@@ -229,7 +229,7 @@ var CATALOG = [
     produces: 0,
     art: "poseur-mines",
     desc: "Tir faible \uD83C\uDFAF2, mais il enterre des mines invisibles pour l'ennemi sur les cases voisines.",
-    ability: "\uD83D\uDCA3 Capacit\xE9 Mine (recharge 2 tours) : pose une mine invisible pour l'ennemi sur une case libre voisine (pas sur un obstacle, une unit\xE9 ou une base). La premi\xE8re unit\xE9 ennemie au sol qui entre sur la case la d\xE9clenche : explosion 1 / 1,5 / 2 c\u0153urs au d\xE9, +1 c\u0153ur contre les blind\xE9s (couvert \u2212\xBD\u2764\uFE0F comme d'habitude). H\xE9licopt\xE8re et drone en vol ne la d\xE9clenchent pas. Tes propres unit\xE9s ne la d\xE9clenchent jamais. Tu vois tes mines sur la map, l'ennemi non."
+    ability: "\uD83D\uDCA3 Capacit\xE9 Mine (\uD83E\uDE9920 pi\xE8ces \xE0 chaque pose, recharge 2 tours) : pose une mine invisible pour l'ennemi sur une case libre voisine (pas sur un obstacle, une unit\xE9 ou une base). La premi\xE8re unit\xE9 ennemie au sol qui entre sur la case la d\xE9clenche : explosion 1 / 1,5 / 2 c\u0153urs au d\xE9, +1 c\u0153ur contre les blind\xE9s (couvert \u2212\xBD\u2764\uFE0F comme d'habitude). H\xE9licopt\xE8re et drone en vol ne la d\xE9clenchent pas. Tes propres unit\xE9s ne la d\xE9clenchent jamais. Tu vois tes mines sur la map, l'ennemi non."
   },
   {
     id: "officier",
@@ -822,6 +822,7 @@ var FACTORY_UNLOCK_ROUND = 4;
 var HEAVY_VEHICLE_UNLOCK_ROUND = 7;
 var baseIncomeForRound = (round) => Math.min(45, 25 + 5 * Math.floor(Math.max(0, round - 1) / 2));
 var DEATHMATCH_EMPTY_TURN_LIMIT = 3;
+var MINE_COST = 20;
 var SIMPLE_VEHICLES = new Set(["jeep", "camion-ravitaillement", "tank-leger"]);
 var vehicleUnlockRound = (def) => SIMPLE_VEHICLES.has(def.id) ? SIMPLE_VEHICLE_UNLOCK_ROUND : HEAVY_VEHICLE_UNLOCK_ROUND;
 var deployUnlockRound = (def) => def.id === "usine" ? FACTORY_UNLOCK_ROUND : def.kind === "vehicule" ? vehicleUnlockRound(def) : null;
@@ -2124,16 +2125,20 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       throw new Error("Seul le Poseur de mines peut poser une mine.");
     if ((unit.abilityCooldown ?? 0) > 0)
       throw new Error(`Mine en recharge : encore ${unit.abilityCooldown} tour(s). Attaque faible en attendant.`);
+    const payer = room.players[idx];
+    if (!payer || payer.coins < MINE_COST)
+      throw new Error(`\uD83D\uDCA3 Pas assez de pi\xE8ces pour poser une mine : il faut ${MINE_COST} pi\xE8ces, tu en as ${payer?.coins ?? 0}.`);
     if (cellBlocked(room, col, row))
       throw new Error("\uD83D\uDCA3 Impossible de poser une mine ici : il faut une case libre voisine, sans obstacle, unit\xE9 ni base.");
     if ((room.mines ?? []).some((m) => m.col === col && m.row === row))
       throw new Error("\uD83D\uDCA3 Impossible de poser une mine ici.");
+    payer.coins -= MINE_COST;
     room.nextMineId ??= 1;
     room.mines = [...room.mines ?? [], { id: room.nextMineId++, owner: idx, col, row }];
     unit.attacked = true;
     unit.attacksUsed = maxAttacks(def);
     unit.abilityCooldown = 2;
-    pushLog(room, `\uD83D\uDCA3 ${room.players[idx]?.name} enterre une mine invisible pour l'ennemi. Recharge : 2 tours.`, { actor: idx, privateTo: idx });
+    pushLog(room, `\uD83D\uDCA3 ${room.players[idx]?.name} enterre une mine invisible pour l'ennemi pour ${MINE_COST} pi\xE8ces. Recharge : 2 tours.`, { actor: idx, privateTo: idx });
     return;
   }
   if (kind === "boost") {
@@ -2417,7 +2422,7 @@ function aiBestAttack(room) {
         });
       }
     }
-    if (unit.cardId === "poseur-mines" && (unit.abilityCooldown ?? 0) === 0) {
+    if (unit.cardId === "poseur-mines" && (unit.abilityCooldown ?? 0) === 0 && (room.players[ai]?.coins ?? 0) >= MINE_COST) {
       const objective = mapOf(room).bases[0] ?? [0, Math.floor(mapOf(room).rows / 2)];
       const cells = neighbors(room, unit.col, unit.row).filter(([c, r]) => !cellBlocked(room, c, r) && !(room.mines ?? []).some((m) => m.col === c && m.row === r)).sort((a, b) => hexDist(a, objective) - hexDist(b, objective));
       const cell = cells[0];
