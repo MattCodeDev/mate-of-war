@@ -1,4 +1,4 @@
-// actions-stubbed.ts
+// ../../tmp/actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -1140,9 +1140,10 @@ async function loadRoom(ctx, code) {
     return null;
   }
 }
-async function saveRoom(ctx, room, notify = true) {
+async function saveRoom(ctx, room, notify = true, bumpVersion = true) {
   const db = ctx.db();
-  room.version = (room.version ?? 0) + 1;
+  if (bumpVersion)
+    room.version = (room.version ?? 0) + 1;
   const state = JSON.stringify(room);
   const existing = await db.select().from(schema.rooms).where(eq(schema.rooms.code, room.code)).limit(1);
   if (existing[0]) {
@@ -1158,7 +1159,8 @@ async function saveRoom(ctx, room, notify = true) {
     } catch {}
   }
 }
-var SOLO_PAUSE_GAP_MS = 6000;
+var SOLO_PAUSE_GAP_MS = 45000;
+var SOLO_SEEN_SAVE_MS = 20000;
 function soloPauseAt(room, at, log = true) {
   if (!room.solo || room.phase !== "jeu" || room.soloPausedAt)
     return false;
@@ -1178,17 +1180,18 @@ function soloResume(room, now, log = true) {
 }
 function soloPresence(room, idx, now) {
   if (!room.solo || idx !== 0)
-    return false;
-  let changed = false;
+    return { changed: false, visible: false };
+  let visible = false;
   if (room.phase === "jeu" && !room.soloPausedAt && room.soloLastSeenAt && now - room.soloLastSeenAt > SOLO_PAUSE_GAP_MS)
-    changed = soloPauseAt(room, room.soloLastSeenAt, false) || changed;
+    visible = soloPauseAt(room, room.soloLastSeenAt, false) || visible;
   if (room.soloPausedAt)
-    changed = soloResume(room, now) || changed;
-  if (room.soloLastSeenAt !== now) {
+    visible = soloResume(room, now) || visible;
+  let changed = visible;
+  if (!room.soloLastSeenAt || now - room.soloLastSeenAt >= SOLO_SEEN_SAVE_MS) {
     room.soloLastSeenAt = now;
     changed = true;
   }
-  return changed;
+  return { changed, visible };
 }
 var HEARTBEAT_SAVE_MS = 20000;
 function touchHeartbeat(room, idx, now) {
@@ -1209,11 +1212,12 @@ async function authPlayer(ctx, code, token, presence = "present") {
   if (idx < 0)
     throw new Error("Tu n'es pas dans ce salon.");
   const now = Date.now();
-  let changed = presence === "present" ? soloPresence(room, idx, now) : false;
+  const solo = presence === "present" ? soloPresence(room, idx, now) : { changed: false, visible: false };
+  let changed = solo.changed;
   if (touchHeartbeat(room, idx, now))
     changed = true;
   if (changed)
-    await saveRoom(ctx, room, false);
+    await saveRoom(ctx, room, false, solo.visible);
   return { room, idx };
 }
 function pushLog(room, text, meta) {
@@ -2969,7 +2973,7 @@ var RawActions = {
       await ensureLeaderboardPlayer(ctx, deviceHash, args.name || player.name);
       if (player.deviceHash !== deviceHash) {
         player.deviceHash = deviceHash;
-        await saveRoom(ctx, room, false);
+        await saveRoom(ctx, room, false, false);
       }
       await recordFinishedRoom(ctx, room);
       return { leaderboard: await leaderboardPayload(ctx, deviceHash) };
@@ -3393,7 +3397,7 @@ function wrapRoomActions(actions) {
             const idx = room.players.findIndex((p) => p.tokenHash === hash);
             if (idx >= 0 && (room.appliedActions ?? []).includes(`${idx}:${actionId}`)) {
               if (touchHeartbeat(room, idx, Date.now()))
-                await saveRoom(ctx, room, false);
+                await saveRoom(ctx, room, false, false);
               return { view: viewFor(room, idx) };
             }
           }
@@ -3406,7 +3410,7 @@ function wrapRoomActions(actions) {
             const idx = room.players.findIndex((p) => p.tokenHash === hash);
             if (idx >= 0) {
               room.appliedActions = [...room.appliedActions ?? [], `${idx}:${actionId}`].slice(-64);
-              await saveRoom(ctx, room, false);
+              await saveRoom(ctx, room, false, false);
             }
           }
         }
