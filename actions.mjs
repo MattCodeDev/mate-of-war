@@ -288,8 +288,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "jeep",
-    desc: "Reconnaissance rapide \uD83D\uDD263, tir de près \uD83C\uDFAF1 : contourne, révèle, et encaisse les tirs d'infanterie.",
-    ability: "\uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
+    desc: "Reconnaissance rapide \uD83D\uDD263, tir de près \uD83C\uDFAF1 — et transport : elle embarque 1 soldat allié et le dépose plus loin.",
+    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
   },
   {
     id: "tank-leger",
@@ -584,6 +584,27 @@ function spawnCells(room, player) {
   return cells;
 }
 var visionRadius = (cardId) => cardById(cardId)?.vision ?? 2;
+var isSoldierDef = (def) => !!def && (def.kind === "troupe" || def.kind === "explosif");
+var isEmbarked = (u) => u.inJeepUid !== null && u.inJeepUid !== undefined;
+var passengerOf = (room, jeep) => jeep.passengerUid ? room.units.find((u) => u.uid === jeep.passengerUid && u.inJeepUid === jeep.uid) : undefined;
+function normalizeTransport(room) {
+  for (const u of room.units) {
+    if (isEmbarked(u)) {
+      const jeep = room.units.find((j) => j.uid === u.inJeepUid);
+      if (!jeep || jeep.cardId !== "jeep" || jeep.owner !== u.owner || jeep.passengerUid !== u.uid || !isSoldierDef(cardById(u.cardId))) {
+        u.inJeepUid = null;
+      } else {
+        u.col = jeep.col;
+        u.row = jeep.row;
+      }
+    }
+    if (u.passengerUid) {
+      const passenger = room.units.find((x) => x.uid === u.passengerUid);
+      if (u.cardId !== "jeep" || !passenger || passenger.inJeepUid !== u.uid)
+        u.passengerUid = null;
+    }
+  }
+}
 function newPlayer(name, tokenHash) {
   return { name, tokenHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], emptyTurns: 0 };
 }
@@ -644,7 +665,10 @@ async function loadRoom(ctx, code) {
       u.grenadeCooldown ??= 0;
       u.healCooldown ??= 0;
       u.attacksUsed ??= u.attacked ? 2 : 0;
+      u.passengerUid ??= null;
+      u.inJeepUid ??= null;
     }
+    normalizeTransport(room);
     return room;
   } catch {
     return null;
@@ -749,7 +773,7 @@ function visibleCellsFor(room, me) {
   if (foeBase)
     add(foeBase[0], foeBase[1]);
   for (const u of room.units) {
-    if (u.owner !== me)
+    if (u.owner !== me || isEmbarked(u))
       continue;
     const radius = visionRadius(u.cardId);
     for (let c = Math.max(0, u.col - radius);c <= Math.min(m.cols - 1, u.col + radius); c++)
@@ -799,7 +823,7 @@ function viewFor(room, me) {
       drawCount: p.drawPile.length,
       emptyTurns: p.emptyTurns ?? 0
     })),
-    units: room.units.filter((u) => u.owner === me || visibleSet.has(key(u.col, u.row))).map((u) => {
+    units: room.units.filter((u) => !isEmbarked(u) && (u.owner === me || visibleSet.has(key(u.col, u.row)))).map((u) => {
       const def = cardById(u.cardId);
       const mine = u.owner === me;
       const droneSeen = !mine && room.units.some((d) => d.owner === me && d.cardId === "drone" && hexDist([d.col, d.row], [u.col, u.row]) <= visionRadius(d.cardId));
@@ -815,7 +839,20 @@ function viewFor(room, me) {
         attacked: mine ? u.attacked : false,
         attacksUsed: mine ? u.attacksUsed ?? 0 : null,
         grenadeCooldown: mine ? u.grenadeCooldown ?? 0 : null,
-        healCooldown: mine ? u.healCooldown ?? 0 : null
+        healCooldown: mine ? u.healCooldown ?? 0 : null,
+        passenger: (() => {
+          if (!mine || u.cardId !== "jeep")
+            return null;
+          const passenger = passengerOf(room, u);
+          if (!passenger)
+            return null;
+          return {
+            uid: passenger.uid,
+            cardId: passenger.cardId,
+            hp2: passenger.hp2,
+            maxHp2: (cardById(passenger.cardId)?.hp ?? 1) * 2
+          };
+        })()
       };
     }),
     log: room.log.flatMap((entry) => {
@@ -938,7 +975,8 @@ var viewSchema = z.object({
     attacked: z.boolean(),
     attacksUsed: z.number().nullable(),
     grenadeCooldown: z.number().nullable(),
-    healCooldown: z.number().nullable()
+    healCooldown: z.number().nullable(),
+    passenger: z.object({ uid: z.number(), cardId: z.string(), hp2: z.number(), maxHp2: z.number() }).nullable()
   })),
   log: z.array(z.string()),
   lastEvent: z.object({
@@ -974,7 +1012,7 @@ var viewSchema = z.object({
 });
 var authArgs = { code: z.string().min(6).max(6), token: z.string().min(8).max(128) };
 function unitAt(room, c, r) {
-  return room.units.find((u) => u.col === c && u.row === r);
+  return room.units.find((u) => u.col === c && u.row === r && !isEmbarked(u));
 }
 function baseAt(room, c, r) {
   if (room.mode !== "destruction")
@@ -985,6 +1023,8 @@ function cellBlocked(room, c, r) {
   return isBlocking(room, c, r) || !!unitAt(room, c, r) || baseAt(room, c, r) >= 0;
 }
 function reachable(room, unit) {
+  if (isEmbarked(unit))
+    return new Set;
   const def = cardById(unit.cardId);
   const maxMove = def?.move ?? 1;
   const flies = unit.cardId === "helicoptere" || unit.cardId === "drone";
@@ -1060,11 +1100,31 @@ function checkEnd(room) {
     return finish(0, `${room.players[1]?.name} n'a plus aucun soldat ni carte : ${room.players[0]?.name} gagne !`);
 }
 function removeDead(room, hideFrom) {
+  const passengerDeaths = new Set;
+  for (const jeep of room.units.filter((u) => u.cardId === "jeep" && u.hp2 <= 0)) {
+    const passenger = passengerOf(room, jeep);
+    if (passenger && passenger.hp2 > 0) {
+      passenger.hp2 = 0;
+      passengerDeaths.add(passenger.uid);
+      pushLog(room, `\uD83D\uDC80 ${cardById(passenger.cardId)?.name} de ${room.players[passenger.owner]?.name} meurt dans la Jeep détruite !`, { actor: passenger.owner, col: jeep.col, row: jeep.row, hideFrom: passenger.owner === hideFrom ? undefined : hideFrom });
+    }
+  }
   const dead = room.units.filter((u) => u.hp2 <= 0);
   for (const u of dead) {
+    if (passengerDeaths.has(u.uid))
+      continue;
     pushLog(room, `\uD83D\uDC80 ${cardById(u.cardId)?.name} de ${room.players[u.owner]?.name} est détruit.`, { actor: u.owner, col: u.col, row: u.row, hideFrom: u.owner === hideFrom ? undefined : hideFrom });
   }
   room.units = room.units.filter((u) => u.hp2 > 0);
+  normalizeTransport(room);
+}
+function passengerDeathHit(room, jeep) {
+  if (jeep.cardId !== "jeep" || jeep.hp2 > 0)
+    return null;
+  const passenger = passengerOf(room, jeep);
+  if (!passenger)
+    return null;
+  return { col: jeep.col, row: jeep.row, dmg2: Math.max(0, passenger.hp2), died: true, cardId: passenger.cardId, owner: passenger.owner, armor: null };
 }
 function explode(room, attacker, target, dmg2) {
   const def = cardById(attacker.cardId);
@@ -1098,6 +1158,9 @@ function explode(room, attacker, target, dmg2) {
       const taken2 = coveredDamage2(room, victim.col, victim.row, armored.dmg2);
       victim.hp2 -= taken2;
       hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor });
+      const passengerHit = passengerDeathHit(room, victim);
+      if (passengerHit)
+        hits.push(passengerHit);
       pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} cœur(s) dans l'explosion${armored.armor ? " (\uD83D\uDCA5 anti-blindé : +1 cœur)" : ""}${taken2 < armored.dmg2 ? " (couvert : -½ cœur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner });
     }
     const b = baseAt(room, c, r);
@@ -1234,13 +1297,17 @@ function performSummon(room, idx, handIndex, col, row) {
     attacked: false,
     attacksUsed: 0,
     grenadeCooldown: 0,
-    healCooldown: 0
+    healCooldown: 0,
+    passengerUid: null,
+    inJeepUid: null
   });
   p.emptyTurns = 0;
   pushLog(room, `\uD83E\uDE96 ${p.name} invoque ${def.name} pour ${def.cost} pièces.`, { actor: idx, col, row });
   pushFx(room, { actor: idx, type: "deploiement", cardId, fromCol: null, fromRow: null, col, row, blastRadius: 0, hits: [] });
 }
 function performMove(room, idx, unit, col, row) {
+  if (isEmbarked(unit))
+    throw new Error("\uD83D\uDE99 Ce soldat est passager dans la Jeep : il doit descendre avant d'agir.");
   if (unit.moved)
     throw new Error("Cette unité s'est déjà déplacée ce tour.");
   if (!reachable(room, unit).has(key(col, row)))
@@ -1250,8 +1317,56 @@ function performMove(room, idx, unit, col, row) {
   unit.col = col;
   unit.row = row;
   unit.moved = true;
-  pushLog(room, `\uD83D\uDC63 ${cardById(unit.cardId)?.name} de ${room.players[idx]?.name} se déplace.`, { actor: idx, col, row });
+  const passenger = passengerOf(room, unit);
+  if (passenger) {
+    passenger.col = col;
+    passenger.row = row;
+  }
+  pushLog(room, `\uD83D\uDC63 ${cardById(unit.cardId)?.name} de ${room.players[idx]?.name} se déplace${passenger ? ` avec ${cardById(passenger.cardId)?.name} à bord` : ""}.`, { actor: idx, col, row });
   pushFx(room, { actor: idx, type: "deplacement", cardId: unit.cardId, fromCol, fromRow, col, row, blastRadius: 0, hits: [] });
+}
+function performEmbark(room, idx, soldier, jeep) {
+  if (jeep.cardId !== "jeep" || jeep.owner !== idx)
+    throw new Error("\uD83D\uDE99 Il faut une de tes Jeeps pour embarquer un soldat.");
+  if (soldier.owner !== idx || !isSoldierDef(cardById(soldier.cardId)))
+    throw new Error("\uD83D\uDE99 Seul un soldat allié (troupe ou explosif) peut monter dans la Jeep.");
+  if (isEmbarked(soldier))
+    throw new Error("\uD83D\uDE99 Ce soldat est déjà passager dans une Jeep.");
+  if (passengerOf(room, jeep))
+    throw new Error("\uD83D\uDE99 Cette Jeep transporte déjà un soldat (1 passager max).");
+  if (hexDist([soldier.col, soldier.row], [jeep.col, jeep.row]) !== 1)
+    throw new Error("\uD83D\uDE99 Le soldat doit être sur une case voisine de la Jeep pour monter dedans.");
+  const fromCol = soldier.col;
+  const fromRow = soldier.row;
+  soldier.inJeepUid = jeep.uid;
+  jeep.passengerUid = soldier.uid;
+  soldier.col = jeep.col;
+  soldier.row = jeep.row;
+  soldier.transportTurn = `${room.turnNumber}-${idx}`;
+  pushLog(room, `\uD83D\uDE99 ${cardById(soldier.cardId)?.name} de ${room.players[idx]?.name} monte dans la Jeep : passager caché et protégé, mais il mourra si la Jeep est détruite !`, { actor: idx, col: jeep.col, row: jeep.row });
+  pushEvent(room, "info", `\uD83D\uDE99 ${cardById(soldier.cardId)?.name} monte dans la Jeep !`, null, [jeep.col, jeep.row], idx);
+  pushFx(room, { actor: idx, type: "deplacement", cardId: soldier.cardId, fromCol, fromRow, col: jeep.col, row: jeep.row, blastRadius: 0, hits: [] });
+}
+function performDisembark(room, idx, jeep, col, row) {
+  if (jeep.cardId !== "jeep" || jeep.owner !== idx)
+    throw new Error("\uD83D\uDE99 Il faut une de tes Jeeps pour faire descendre un soldat.");
+  const passenger = passengerOf(room, jeep);
+  if (!passenger)
+    throw new Error("\uD83D\uDE99 Cette Jeep ne transporte aucun soldat.");
+  if (!inMap(room, col, row))
+    throw new Error("Case hors de la map.");
+  if (hexDist([jeep.col, jeep.row], [col, row]) !== 1)
+    throw new Error("\uD83D\uDE99 Le passager descend seulement sur une case voisine de la Jeep.");
+  if (cellBlocked(room, col, row))
+    throw new Error("\uD83D\uDE99 Cette case n'est pas libre : choisis une case voisine vide et sans obstacle.");
+  passenger.inJeepUid = null;
+  jeep.passengerUid = null;
+  passenger.col = col;
+  passenger.row = row;
+  passenger.transportTurn = `${room.turnNumber}-${idx}`;
+  pushLog(room, `\uD83D\uDE99 ${cardById(passenger.cardId)?.name} de ${room.players[idx]?.name} descend de la Jeep.`, { actor: idx, col, row });
+  pushEvent(room, "info", `\uD83D\uDE99 ${cardById(passenger.cardId)?.name} descend de la Jeep !`, null, [col, row], idx);
+  pushFx(room, { actor: idx, type: "deplacement", cardId: passenger.cardId, fromCol: jeep.col, fromRow: jeep.row, col, row, blastRadius: 0, hits: [] });
 }
 function performMedkit(room, idx, handIndex, col, row) {
   const p = room.players[idx];
@@ -1294,6 +1409,8 @@ function performMedkit(room, idx, handIndex, col, row) {
   checkEnd(room);
 }
 function performAttack(room, idx, unit, col, row, kind = "normale") {
+  if (isEmbarked(unit))
+    throw new Error("\uD83D\uDE99 Ce soldat est passager dans la Jeep : il doit descendre avant d'agir.");
   if (unit.attacked)
     throw new Error(unit.cardId === "soldat-elite" ? "Le Soldat d'élite a déjà fait ses 2 attaques ce tour : il est épuisé." : "Cette unité a déjà attaqué ce tour.");
   const def = cardById(unit.cardId);
@@ -1410,6 +1527,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     const weaponNote = isPistol ? " (\uD83D\uDD2B 2e attaque au pistolet)" : def.secondDamage2 ? " (⚔️ 1re attaque, pistolet encore prêt)" : "";
     pushLog(room, `\uD83C\uDFB2 ${room.players[idx]?.name} lance le dé pour ${def.name}${weaponNote} : ${dice} → ${cardById(targetUnit.cardId)?.name} perd ${hearts(taken2)} cœur(s)${armorNote}${coverNote}.`, { actor: idx, col, row });
     pushEvent(room, "de", `\uD83C\uDFB2 ${def.name}${isPistol ? " \uD83D\uDD2B pistolet" : ""} — dé : ${dice}, ${hearts(taken2)} cœur(s) de dégâts${armored.armor === "blindage" ? " (\uD83D\uDEE1️ blindage)" : armored.armor ? " (anti-blindé)" : ""}${coverNote}`, dice, [col, row], idx, taken2);
+    const passengerHit = passengerDeathHit(room, targetUnit);
     pushFx(room, {
       actor: idx,
       type: "tir",
@@ -1419,7 +1537,10 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       col,
       row,
       blastRadius: 0,
-      hits: [{ col, row, dmg2: taken2, died: targetUnit.hp2 <= 0, cardId: targetUnit.cardId, owner: targetUnit.owner, armor: armored.armor }]
+      hits: [
+        { col, row, dmg2: taken2, died: targetUnit.hp2 <= 0, cardId: targetUnit.cardId, owner: targetUnit.owner, armor: armored.armor },
+        ...passengerHit ? [passengerHit] : []
+      ]
     });
     removeDead(room);
   }
@@ -1455,8 +1576,8 @@ function startGameCore(room) {
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
 var AI_DECKS = {
-  mort: ["soldat-premier-regiment", "eclaireur", "sniper", "mitrailleur", "soldat-elite", "medecin", "drone", "tank-leger"],
-  destruction: ["soldat-premier-regiment", "mitrailleur", "soldat-elite", "grenadier", "lance-roquettes", "mortier", "sniper", "drone"]
+  mort: ["soldat-premier-regiment", "eclaireur", "sniper", "mitrailleur", "soldat-elite", "jeep", "drone", "tank-leger"],
+  destruction: ["jeep", "mitrailleur", "soldat-elite", "grenadier", "lance-roquettes", "mortier", "sniper", "drone"]
 };
 var effectiveProfile2 = (def, kind, target, attacksUsed = 0) => {
   const profile = damageProfile(def, kind, attacksUsed);
@@ -1502,12 +1623,12 @@ function aiBestAttack(room) {
     const kill = killChance(room, profile, target);
     return expected * (7 + targetValue(target) / 14) + kill * (34 + targetValue(target) * 0.45);
   };
-  for (const unit of room.units.filter((u) => u.owner === ai && !u.attacked)) {
+  for (const unit of room.units.filter((u) => u.owner === ai && !u.attacked && !isEmbarked(u))) {
     const def = cardById(unit.cardId);
     if (!def || def.range === 0)
       continue;
     if (def.heal2 && (unit.healCooldown ?? 0) === 0) {
-      for (const patient of room.units.filter((u) => u.owner === ai && u.uid !== unit.uid)) {
+      for (const patient of room.units.filter((u) => u.owner === ai && u.uid !== unit.uid && !isEmbarked(u))) {
         const patientKind = cardById(patient.cardId)?.kind;
         if (unit.cardId === "medecin" && patientKind !== "troupe" && patientKind !== "explosif")
           continue;
@@ -1546,7 +1667,7 @@ function aiBestAttack(room) {
           targets.push([c, r]);
         }
     } else {
-      targets = room.units.filter((u) => u.owner !== ai && aiVisible.has(key(u.col, u.row)) && hexDist([unit.col, unit.row], [u.col, u.row]) <= def.range).map((u) => [u.col, u.row]);
+      targets = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)) && hexDist([unit.col, unit.row], [u.col, u.row]) <= def.range).map((u) => [u.col, u.row]);
       if ((def.explosive || grenadeReady) && room.mode === "destruction") {
         const foeBase = mapOf(room).bases[0];
         if (foeBase && hexDist([unit.col, unit.row], foeBase) <= def.range)
@@ -1566,7 +1687,7 @@ function aiBestAttack(room) {
         }
         const profile = damageProfile(def, kind, unit.attacksUsed ?? 0);
         const expected = expectedAmount2(profile);
-        const zone = room.units.filter((u) => (u.owner === ai || aiVisible.has(key(u.col, u.row))) && hexDist([u.col, u.row], [tc, tr]) <= def.blastRadius);
+        const zone = room.units.filter((u) => !isEmbarked(u) && (u.owner === ai || aiVisible.has(key(u.col, u.row))) && hexDist([u.col, u.row], [tc, tr]) <= def.blastRadius);
         const hits = zone.filter((u) => u.owner !== ai);
         const ownHits = zone.filter((u) => u.owner === ai && u.uid !== unit.uid);
         const baseHit = room.mode === "destruction" && mapOf(room).bases.some(([bc, br], bi) => bi !== ai && hexDist([bc, br], [tc, tr]) <= def.blastRadius);
@@ -1591,6 +1712,76 @@ function aiBestAttack(room) {
   }
   return best;
 }
+function aiTransportStep(room) {
+  const ai = 1;
+  const turnKey = `${room.turnNumber}-${ai}`;
+  const aiVisible = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
+  const visibleFoes = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)));
+  const objectiveFor = (from) => {
+    if (visibleFoes.length > 0) {
+      const nearest = [...visibleFoes].sort((a, b) => hexDist([from.col, from.row], [a.col, a.row]) - hexDist([from.col, from.row], [b.col, b.row]))[0];
+      if (nearest)
+        return [nearest.col, nearest.row];
+    }
+    if (room.mode === "destruction")
+      return mapOf(room).bases[0] ?? [0, Math.floor(mapOf(room).rows / 2)];
+    return [0, Math.floor(mapOf(room).rows / 2)];
+  };
+  const jeeps = room.units.filter((u) => u.owner === ai && u.cardId === "jeep");
+  for (const jeep of jeeps) {
+    const passenger = passengerOf(room, jeep);
+    if (!passenger)
+      continue;
+    const passengerDef = cardById(passenger.cardId);
+    const objective = objectiveFor(jeep);
+    const desired = Math.max(1, Math.min(4, (passengerDef?.range ?? 1) - 1));
+    const distObjective = hexDist([jeep.col, jeep.row], objective);
+    if (!jeep.moved && jeep.hp2 > 2 && distObjective > desired + 1)
+      continue;
+    const cells = neighbors(room, jeep.col, jeep.row).filter(([c, r]) => !cellBlocked(room, c, r));
+    if (cells.length === 0)
+      continue;
+    const scored = cells.map(([c, r]) => {
+      let score = -hexDist([c, r], objective) * 3 + (jeep.col - c) * 0.5;
+      if (isCover(room, c, r))
+        score += 2;
+      if (visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= (passengerDef?.range ?? 1)))
+        score += 7;
+      if ((passengerDef?.hp ?? 3) <= 2 && visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= (cardById(f.cardId)?.range ?? 1)))
+        score -= 3;
+      return { c, r, score };
+    }).sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (best) {
+      performDisembark(room, ai, jeep, best.c, best.r);
+      return true;
+    }
+  }
+  for (const jeep of jeeps) {
+    if (jeep.moved || passengerOf(room, jeep))
+      continue;
+    const candidates = room.units.filter((u) => {
+      if (u.owner !== ai || isEmbarked(u) || u.transportTurn === turnKey)
+        return false;
+      const def = cardById(u.cardId);
+      if (!isSoldierDef(def))
+        return false;
+      if (hexDist([u.col, u.row], [jeep.col, jeep.row]) !== 1)
+        return false;
+      return (def?.move ?? 2) <= 1 || u.hp2 <= 2 && (def?.move ?? 2) <= 2;
+    }).sort((a, b) => {
+      const da = cardById(a.cardId);
+      const db = cardById(b.cardId);
+      return (2 - (db?.move ?? 2)) * 10 + (db?.range ?? 0) * 2 + (db?.cost ?? 0) / 10 - ((2 - (da?.move ?? 2)) * 10 + (da?.range ?? 0) * 2 + (da?.cost ?? 0) / 10);
+    });
+    const soldier = candidates[0];
+    if (soldier) {
+      performEmbark(room, ai, soldier, jeep);
+      return true;
+    }
+  }
+  return false;
+}
 function aiPlayStep(room) {
   const ai = 1;
   const p = room.players[ai];
@@ -1599,7 +1790,7 @@ function aiPlayStep(room) {
   const medkitIndex = p.hand.indexOf("medkit");
   if (medkitIndex >= 0 && p.coins >= (cardById("medkit")?.cost ?? 30)) {
     const patient = room.units.filter((u) => {
-      if (u.owner !== ai)
+      if (u.owner !== ai || isEmbarked(u))
         return false;
       const kind = cardById(u.cardId)?.kind;
       if (kind !== "troupe" && kind !== "explosif")
@@ -1617,9 +1808,11 @@ function aiPlayStep(room) {
     performAttack(room, ai, attack.unit, attack.col, attack.row, attack.kind);
     return;
   }
+  if (aiTransportStep(room))
+    return;
   const freeSpawn = spawnCells(room, ai).filter(([c, r]) => !cellBlocked(room, c, r));
   if (freeSpawn.length > 0) {
-    const allies = room.units.filter((u) => u.owner === ai);
+    const allies = room.units.filter((u) => u.owner === ai && !isEmbarked(u));
     const combatAllies = allies.filter((u) => expectedAmount2(cardById(u.cardId)?.damage2 ?? [0, 0, 0]) > 1).length;
     const wounded = allies.some((u) => u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2);
     let bestHand = -1;
@@ -1644,6 +1837,8 @@ function aiPlayStep(room) {
         score -= 30;
       if (def.id === "ingenieur" && allies.some((u) => cardById(u.cardId)?.kind === "vehicule"))
         score += 18;
+      if (def.id === "jeep" && allies.some((u) => isSoldierDef(cardById(u.cardId)) && (cardById(u.cardId)?.move ?? 2) <= 1))
+        score += 16;
       const foeArmored = room.units.some((u) => u.owner !== ai && isArmored(cardById(u.cardId)));
       if (foeArmored && (def.explosive || def.explosiveAbility || hasAntiArmorBonus(def)))
         score += 16;
@@ -1666,22 +1861,49 @@ function aiPlayStep(room) {
   }
   let bestMove = null;
   const aiVisible = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
-  const visibleFoes = room.units.filter((u) => u.owner !== ai && aiVisible.has(key(u.col, u.row)));
-  for (const unit of room.units.filter((u) => u.owner === ai && !u.moved)) {
+  const visibleFoes = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)));
+  for (const unit of room.units.filter((u) => u.owner === ai && !u.moved && !isEmbarked(u))) {
     const def = cardById(unit.cardId);
     if (!def || def.move === 0 || def.produces > 0)
       continue;
     const explosive = def.explosive || unit.cardId === "grenadier";
     let objective = null;
     let desired = Math.max(1, def.range);
-    if (def.heal2) {
+    if (unit.cardId === "jeep") {
+      const passenger = passengerOf(room, unit);
+      if (passenger) {
+        desired = Math.max(1, Math.min(4, (cardById(passenger.cardId)?.range ?? 1) - 1));
+        if (visibleFoes.length > 0) {
+          const nearest = [...visibleFoes].sort((a, b) => hexDist([unit.col, unit.row], [a.col, a.row]) - hexDist([unit.col, unit.row], [b.col, b.row]))[0];
+          if (nearest)
+            objective = [nearest.col, nearest.row];
+        } else if (room.mode === "destruction") {
+          objective = mapOf(room).bases[0] ?? null;
+        } else {
+          objective = [0, Math.floor(mapOf(room).rows / 2)];
+        }
+      } else {
+        const turnKey = `${room.turnNumber}-${ai}`;
+        const slowAlly = room.units.filter((u) => u.owner === ai && !isEmbarked(u) && u.transportTurn !== turnKey && isSoldierDef(cardById(u.cardId)) && (cardById(u.cardId)?.move ?? 2) <= 1 && hexDist([unit.col, unit.row], [u.col, u.row]) > 1 && hexDist([unit.col, unit.row], [u.col, u.row]) <= 7).sort((a, b) => hexDist([unit.col, unit.row], [a.col, a.row]) - hexDist([unit.col, unit.row], [b.col, b.row]))[0];
+        if (slowAlly) {
+          objective = [slowAlly.col, slowAlly.row];
+          desired = 1;
+        } else if (visibleFoes.length > 0) {
+          const nearest = [...visibleFoes].sort((a, b) => hexDist([unit.col, unit.row], [a.col, a.row]) - hexDist([unit.col, unit.row], [b.col, b.row]))[0];
+          if (nearest)
+            objective = [nearest.col, nearest.row];
+        } else {
+          objective = room.mode === "destruction" ? mapOf(room).bases[0] ?? null : [0, Math.floor(mapOf(room).rows / 2)];
+        }
+      }
+    } else if (def.heal2) {
       const patients = room.units.filter((u) => {
-        if (u.owner !== ai || u.uid === unit.uid || u.hp2 >= (cardById(u.cardId)?.hp ?? 1) * 2)
+        if (u.owner !== ai || u.uid === unit.uid || isEmbarked(u) || u.hp2 >= (cardById(u.cardId)?.hp ?? 1) * 2)
           return false;
         const kind = cardById(u.cardId)?.kind;
         return unit.cardId === "ingenieur" ? kind === "vehicule" : kind === "troupe" || kind === "explosif";
       }).sort((a, b) => hexDist([unit.col, unit.row], [a.col, a.row]) - hexDist([unit.col, unit.row], [b.col, b.row]));
-      const allies = room.units.filter((u) => u.owner === ai && u.uid !== unit.uid);
+      const allies = room.units.filter((u) => u.owner === ai && u.uid !== unit.uid && !isEmbarked(u));
       const anchor = patients[0] ?? allies.sort((a, b) => targetValue(b) - targetValue(a))[0];
       if (anchor)
         objective = [anchor.col, anchor.row];
@@ -2002,6 +2224,39 @@ var Actions = {
       if (!unit || unit.owner !== idx)
         throw new Error("Cette unité ne t'appartient pas.");
       performMove(room, idx, unit, args.col, args.row);
+      await saveRoom(ctx, room);
+      return { view: viewFor(room, idx) };
+    }
+  }),
+  embarkJeep: defineAction({
+    description: "Fait monter un soldat allié dans une Jeep alliée vide : le soldat doit être sur une case voisine de la Jeep (1 passager max). Le passager est caché et protégé, ne peut pas agir, et meurt si la Jeep est détruite avec lui dedans.",
+    request: z.object({ ...authArgs, uid: z.number().int(), jeepUid: z.number().int() }),
+    response: z.object({ view: viewSchema }),
+    async handler(ctx, args) {
+      const { room, idx } = await authPlayer(ctx, args.code, args.token);
+      requireTurn(room, idx);
+      const soldier = room.units.find((u) => u.uid === args.uid);
+      const jeep = room.units.find((u) => u.uid === args.jeepUid);
+      if (!soldier || soldier.owner !== idx)
+        throw new Error("Ce soldat ne t'appartient pas.");
+      if (!jeep || jeep.owner !== idx)
+        throw new Error("Cette Jeep ne t'appartient pas.");
+      performEmbark(room, idx, soldier, jeep);
+      await saveRoom(ctx, room);
+      return { view: viewFor(room, idx) };
+    }
+  }),
+  disembarkJeep: defineAction({
+    description: "Fait descendre le passager d'une Jeep alliée sur une case libre voisine de la Jeep ; il peut ensuite agir normalement s'il n'avait pas encore agi.",
+    request: z.object({ ...authArgs, jeepUid: z.number().int(), col: z.number().int(), row: z.number().int() }),
+    response: z.object({ view: viewSchema }),
+    async handler(ctx, args) {
+      const { room, idx } = await authPlayer(ctx, args.code, args.token);
+      requireTurn(room, idx);
+      const jeep = room.units.find((u) => u.uid === args.jeepUid);
+      if (!jeep || jeep.owner !== idx)
+        throw new Error("Cette Jeep ne t'appartient pas.");
+      performDisembark(room, idx, jeep, args.col, args.row);
       await saveRoom(ctx, room);
       return { view: viewFor(room, idx) };
     }
