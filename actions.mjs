@@ -1,4 +1,4 @@
-// ../../tmp/actions-stubbed.ts
+// ../../../../tmp/actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -551,6 +551,7 @@ var TURN_LIMIT_MS = 3 * 60 * 1000;
 var SIMPLE_VEHICLE_UNLOCK_ROUND = 4;
 var HEAVY_VEHICLE_UNLOCK_ROUND = 7;
 var baseIncomeForRound = (round) => Math.min(45, 25 + 5 * Math.floor(Math.max(0, round - 1) / 2));
+var DEATHMATCH_EMPTY_TURN_LIMIT = 3;
 var SIMPLE_VEHICLES = new Set(["jeep", "camion-ravitaillement", "tank-leger"]);
 var vehicleUnlockRound = (def) => SIMPLE_VEHICLES.has(def.id) ? SIMPLE_VEHICLE_UNLOCK_ROUND : HEAVY_VEHICLE_UNLOCK_ROUND;
 var key = (c, r) => `${c},${r}`;
@@ -1126,9 +1127,9 @@ function checkEnd(room) {
   }
   if (room.mode === "mort") {
     for (let i = 0;i < 2; i++) {
-      if ((room.players[i]?.emptyTurns ?? 0) >= 2) {
+      if ((room.players[i]?.emptyTurns ?? 0) >= DEATHMATCH_EMPTY_TURN_LIMIT) {
         const w = i === 0 ? 1 : 0;
-        return finish(w, `${room.players[i]?.name} est resté 2 tours de suite sans aucun soldat déployé alors qu'il pouvait déployer une carte : ${room.players[w]?.name} gagne le match à mort !`);
+        return finish(w, `${room.players[i]?.name} est resté ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé : ${room.players[w]?.name} gagne le match à mort !`);
       }
     }
     return;
@@ -1224,16 +1225,6 @@ function explode(room, attacker, target, dmg2) {
   removeDead(room, attacker.owner);
   return hits;
 }
-function deployableDefs(room, idx) {
-  const p = room.players[idx];
-  if (!p)
-    return [];
-  const freeSpawn = spawnCells(room, idx).some(([c, r]) => !cellBlocked(room, c, r));
-  if (!freeSpawn)
-    return [];
-  return p.hand.map((id) => cardById(id)).filter((def) => !!def && def.kind !== "soin" && def.cost <= p.coins && (def.kind !== "vehicule" || room.turnNumber >= vehicleUnlockRound(def)));
-}
-var hasDeployableCard = (room, idx) => deployableDefs(room, idx).length > 0;
 function shuffleInPlace(pile) {
   for (let i = pile.length - 1;i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1321,16 +1312,15 @@ function endTurnCore(room, idx) {
   if (room.mode === "mort" && p) {
     if (room.units.some((u) => u.owner === idx)) {
       p.emptyTurns = 0;
-    } else if (hasDeployableCard(room, idx)) {
+    } else {
       p.emptyTurns = (p.emptyTurns ?? 0) + 1;
-      if (p.emptyTurns < 2)
-        pushLog(room, `⚠️ ${p.name} termine son tour sans aucun soldat déployé alors qu'il pouvait déployer (${p.emptyTurns}/2) : encore un tour comme ça et c'est perdu !`);
+      if (p.emptyTurns < DEATHMATCH_EMPTY_TURN_LIMIT) {
+        const remaining = DEATHMATCH_EMPTY_TURN_LIMIT - p.emptyTurns;
+        pushLog(room, `⚠️ ${p.name} termine son tour sans aucun soldat déployé (${p.emptyTurns}/${DEATHMATCH_EMPTY_TURN_LIMIT}) : encore ${remaining} tour${remaining > 1 ? "s" : ""} comme ça et c'est perdu !`);
+      }
       checkEnd(room);
       if (room.phase !== "jeu")
         return;
-    } else {
-      p.emptyTurns = 0;
-      pushLog(room, `\uD83D\uDEE1️ ${p.name} n'a aucun soldat mais aucune carte déployable ce tour : pas de défaite, le revenu et la pioche du prochain tour peuvent débloquer la situation.`, { actor: idx, privateTo: idx });
     }
   }
   const next = idx === 0 ? 1 : 0;
@@ -1655,7 +1645,7 @@ function startGameCore(room) {
     p.hand = pile.splice(0, 4);
     p.drawPile = pile;
   }
-  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : "Pioche sans recharge : les cartes détruites ne reviennent pas."}`);
+  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : `\uD83D\uDC80 ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé = défaite. Pioche sans recharge : les cartes détruites ne reviennent pas.`}`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
@@ -1932,8 +1922,11 @@ function aiPlayStep(room) {
         score += 20;
       if (def.id === "ingenieur" && allies.some((u) => cardById(u.cardId)?.kind === "vehicule" && u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2))
         score += 20;
-      if (allies.length === 0)
+      if (allies.length === 0) {
         score += 30 + Math.max(0, 90 - def.cost) / 5;
+        if (room.mode === "mort")
+          score += 80 + (p.emptyTurns ?? 0) * 80;
+      }
       const soonVehicle = p.hand.map((id) => cardById(id)).find((d) => d?.kind === "vehicule" && vehicleUnlockRound(d) === room.turnNumber + 1 && d.cost <= p.coins + baseIncomeForRound(room.turnNumber + 1));
       if (soonVehicle && def.kind !== "vehicule" && allies.length >= 2 && p.coins - def.cost < soonVehicle.cost)
         score -= 42;
@@ -2428,7 +2421,7 @@ var Actions = {
     }
   }),
   endTurn: defineAction({
-    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck remélangé), jamais en Match à mort. En Match à mort, terminer avec 0 unité alors qu'un déploiement était possible compte 1 tour sans soldat (défaite à 2 tours consécutifs) ; sans carte déployable, pas de défaite.",
+    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck remélangé), jamais en Match à mort. En Match à mort, terminer avec 0 soldat/unité déployé compte 1 tour sans soldat, même sans carte déployable ; défaite à 3 tours consécutifs, déployer remet le compteur à zéro.",
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
