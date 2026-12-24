@@ -277,7 +277,7 @@ var CATALOG = [
     move: 4,
     range: 1,
     vision: 3,
-    cost: 70,
+    cost: 90,
     damage2: [1, 2, 3],
     abilityDamage2: null,
     secondDamage2: null,
@@ -299,7 +299,7 @@ var CATALOG = [
     move: 2,
     range: 2,
     vision: 2,
-    cost: 100,
+    cost: 130,
     damage2: [2, 3, 4],
     abilityDamage2: null,
     secondDamage2: null,
@@ -321,7 +321,7 @@ var CATALOG = [
     move: 1,
     range: 3,
     vision: 2,
-    cost: 140,
+    cost: 180,
     damage2: [3, 4, 6],
     abilityDamage2: null,
     secondDamage2: null,
@@ -343,7 +343,7 @@ var CATALOG = [
     move: 4,
     range: 2,
     vision: 4,
-    cost: 100,
+    cost: 125,
     damage2: [1, 3, 4],
     abilityDamage2: null,
     secondDamage2: null,
@@ -365,7 +365,7 @@ var CATALOG = [
     move: 4,
     range: 0,
     vision: 5,
-    cost: 45,
+    cost: 60,
     damage2: [0, 0, 0],
     abilityDamage2: null,
     secondDamage2: null,
@@ -387,7 +387,7 @@ var CATALOG = [
     move: 2,
     range: 1,
     vision: 2,
-    cost: 45,
+    cost: 60,
     damage2: [0, 1, 2],
     abilityDamage2: null,
     secondDamage2: null,
@@ -1926,6 +1926,8 @@ function aiPlayStep(room) {
         score += 18;
       if (def.produces > 0 && combatAllies >= 2)
         score += def.produces * 1.4;
+      if (def.produces > 0 && room.turnNumber >= 9)
+        score -= (room.turnNumber - 8) * 5;
       if (def.id === "medecin" && wounded)
         score += 20;
       if (def.id === "ingenieur" && allies.some((u) => cardById(u.cardId)?.kind === "vehicule" && u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2))
@@ -1935,9 +1937,15 @@ function aiPlayStep(room) {
         if (room.mode === "mort")
           score += 80 + (p.emptyTurns ?? 0) * 80;
       }
-      const soonVehicle = p.hand.map((id) => cardById(id)).find((d) => d?.kind === "vehicule" && vehicleUnlockRound(d) === room.turnNumber + 1 && d.cost <= p.coins + baseIncomeForRound(room.turnNumber + 1));
-      if (soonVehicle && def.kind !== "vehicule" && allies.length >= 2 && p.coins - def.cost < soonVehicle.cost)
-        score -= 42;
+      const soonVehicles = p.hand.map((id) => cardById(id)).filter((d) => !!d && d.kind === "vehicule" && vehicleUnlockRound(d) > room.turnNumber && vehicleUnlockRound(d) <= room.turnNumber + 2).map((d) => {
+        let futureIncome = 0;
+        for (let r = room.turnNumber + 1;r <= vehicleUnlockRound(d); r++)
+          futureIncome += baseIncomeForRound(r);
+        return { def: d, roundsLeft: vehicleUnlockRound(d) - room.turnNumber, reserve: d.cost - futureIncome };
+      }).filter((v) => v.reserve <= p.coins).sort((a, b) => b.def.cost - a.def.cost);
+      const soonVehicle = soonVehicles[0];
+      if (soonVehicle && def.kind !== "vehicule" && allies.length >= 2 && p.coins - def.cost < soonVehicle.reserve)
+        score -= soonVehicle.roundsLeft === 1 ? 42 : 26;
       const hasSpotter = allies.some((u) => (cardById(u.cardId)?.vision ?? 0) >= 4);
       const needsSpotter = (d) => !!d && d.id !== "mortier" && d.range > d.vision + 1;
       const hasLongRange = allies.some((u) => needsSpotter(cardById(u.cardId)));
