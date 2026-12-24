@@ -1,1 +1,16 @@
-{"name":"mate-of-war","version":"1.0.0","type":"module","private":true,"engines":{"node":">=18"},"scripts":{"start":"node server.js"}}
+{
+  "name": "mate-of-war",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "seed:legacy": "node scripts/seed-legacy-leaderboard.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  }
+}

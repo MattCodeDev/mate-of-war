@@ -1,7 +1,8 @@
-// actions-stubbed.ts
+// ../../tmp/mow-build/actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
+var privileged = { externalLeaderboard: { __privileged: "externalLeaderboard" } };
 var col = (table, column) => ({ __col: true, table, column });
 var eq = (column, val) => ({ __eq: true, col: column, val });
 var and = (...conds) => ({ __and: true, conds });
@@ -991,12 +992,34 @@ var leaderboardSchema = z.object({
 });
 async function ensureLeaderboardPlayer(ctx, deviceHash, rawName) {
   const name = rawName.trim().slice(0, 20) || "Joueur";
+  const external = await ctx.executePrivileged(privileged.externalLeaderboard, {
+    operation: "ensure",
+    deviceHash,
+    name
+  });
+  if (external.error)
+    throw new Error(external.error);
+  if (external.configured)
+    return;
   const db = ctx.db();
   const now = Date.now();
   await db.insert(schema.leaderboardPlayers).values({ deviceHash, name, createdAt: now, updatedAt: now }).onConflictDoNothing();
   await db.update(schema.leaderboardPlayers).set({ name, updatedAt: now }).where(eq(schema.leaderboardPlayers.deviceHash, deviceHash));
 }
+async function ensureLeaderboardPlayerBestEffort(ctx, deviceHash, rawName) {
+  try {
+    await ensureLeaderboardPlayer(ctx, deviceHash, rawName);
+  } catch {}
+}
 async function leaderboardPayload(ctx, myHash) {
+  const external = await ctx.executePrivileged(privileged.externalLeaderboard, {
+    operation: "payload",
+    myHash
+  });
+  if (external.error)
+    throw new Error(external.error);
+  if (external.operation === "payload" && external.configured && external.leaderboard)
+    return external.leaderboard;
   const db = ctx.db();
   const p = schema.leaderboardPlayers;
   const points = sql`(${p.soloW} + ${p.multiW}) * 3 + ${p.soloD} + ${p.multiD}`;
@@ -1020,6 +1043,22 @@ async function leaderboardPayload(ctx, myHash) {
 }
 async function recordFinishedRoom(ctx, room) {
   if (room.phase !== "fini" || room.winner === null || !(room.gameNumber && room.gameNumber > 0))
+    return;
+  const results = room.players.flatMap((player, idx) => player.isAI || !player.deviceHash ? [] : [{
+    deviceHash: player.deviceHash,
+    name: player.name.trim().slice(0, 20) || "Joueur",
+    solo: !!room.solo,
+    win: room.winner === idx,
+    draw: room.winner === -1,
+    gameKey: `${room.code}:${room.gameNumber}:${idx}`
+  }]);
+  const external = await ctx.executePrivileged(privileged.externalLeaderboard, {
+    operation: "record",
+    results
+  });
+  if (external.error)
+    throw new Error(external.error);
+  if (external.configured)
     return;
   const db = ctx.db();
   for (const [idx, player] of room.players.entries()) {
@@ -2849,6 +2888,7 @@ function aiPlayStep(room) {
 var RawActions = {
   createRoom: defineAction({
     description: "Cr\xE9e un salon priv\xE9 Mate of War et renvoie son code de 6 lettres et le jeton secret de l'h\xF4te. L'identifiant d'appareil (sans compte) sert au classement global : seul son hash est gard\xE9.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional(), deviceId: deviceIdArg }),
     response: z.object({ code: z.string(), token: z.string(), view: viewSchema }),
     async handler(ctx, args) {
@@ -2858,7 +2898,7 @@ var RawActions = {
       const token = randomToken();
       const deviceHash = await hashDeviceId(args.deviceId);
       if (deviceHash)
-        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
+        await ensureLeaderboardPlayerBestEffort(ctx, deviceHash, args.name);
       const room = {
         code,
         mapSize: args.mapSize ?? "moyen",
@@ -2883,6 +2923,7 @@ var RawActions = {
   }),
   createSoloRoom: defineAction({
     description: "Cr\xE9e une partie solo contre l'IA : le joueur compose son deck dans le lobby, l'IA a son propre deck valide et joue c\xF4t\xE9 serveur. L'identifiant d'appareil (sans compte) sert au classement global : seul son hash est gard\xE9.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional(), deviceId: deviceIdArg }),
     response: z.object({ code: z.string(), token: z.string(), view: viewSchema }),
     async handler(ctx, args) {
@@ -2892,7 +2933,7 @@ var RawActions = {
       const token = randomToken();
       const deviceHash = await hashDeviceId(args.deviceId);
       if (deviceHash)
-        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
+        await ensureLeaderboardPlayerBestEffort(ctx, deviceHash, args.name);
       const ai = {
         ...newPlayer("IA", await hashToken(randomToken())),
         isAI: true,
@@ -2924,6 +2965,7 @@ var RawActions = {
   }),
   joinRoom: defineAction({
     description: "Rejoint un salon Mate of War avec son code de 6 lettres (2 joueurs maximum). L'identifiant d'appareil (sans compte) sert au classement global : seul son hash est gard\xE9.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ code: z.string().trim().length(6), name: z.string().trim().min(1).max(20), deviceId: deviceIdArg }),
     response: z.object({ code: z.string(), token: z.string(), view: viewSchema }),
     async handler(ctx, args) {
@@ -2937,7 +2979,7 @@ var RawActions = {
       const token = randomToken();
       const deviceHash = await hashDeviceId(args.deviceId);
       if (deviceHash)
-        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
+        await ensureLeaderboardPlayerBestEffort(ctx, deviceHash, args.name);
       room.players.push(newPlayer(args.name, await hashToken(token), deviceHash));
       pushLog(room, `\uD83D\uDC4B ${args.name} a rejoint le salon.`);
       await saveRoom(ctx, room);
@@ -2946,6 +2988,7 @@ var RawActions = {
   }),
   getState: defineAction({
     description: "Renvoie l'\xE9tat du salon filtr\xE9 pour ce joueur (synchronisation par polling, heartbeat : le salon n'expire jamais tant qu'un joueur est pr\xE9sent, aucune limite de temps dans le lobby ni en partie).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2954,7 +2997,8 @@ var RawActions = {
     }
   }),
   getLeaderboard: defineAction({
-    description: "Classement global de tous les joueurs, sans compte : top 50 par points (victoire 3, \xE9galit\xE9 1), ma place et mes stats. L'identifiant d'appareil local (jamais l'IP, seul son hash est gard\xE9) retrouve ma ligne ; le pseudo envoy\xE9 la renomme sans cr\xE9er de nouvelle ligne.",
+    description: "Classement global durable de tous les joueurs, sans compte : top 50 par points (victoire 3, \xE9galit\xE9 1), ma place et mes stats, conserv\xE9s hors du disque \xE9ph\xE9m\xE8re de l'h\xE9bergeur quand la base externe est configur\xE9e. L'identifiant d'appareil local (jamais l'IP, seul son hash est gard\xE9) retrouve ma ligne ; le pseudo envoy\xE9 la renomme sans cr\xE9er de nouvelle ligne.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ deviceId: deviceIdArg, name: z.string().trim().max(20).optional() }),
     response: z.object({ leaderboard: leaderboardSchema }),
     async handler(ctx, args) {
@@ -2966,6 +3010,7 @@ var RawActions = {
   }),
   syncLeaderboard: defineAction({
     description: "Lie ce joueur du salon \xE0 son identifiant d'appareil pour le classement global (salons cr\xE9\xE9s avant le classement global, reprise sur un autre appareil), renomme sa ligne au pseudo actuel et enregistre le r\xE9sultat si la partie est termin\xE9e \u2014 une seule fois par partie et par place, jamais en double.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, deviceId: z.string().trim().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/), name: z.string().trim().max(20).optional() }),
     response: z.object({ leaderboard: leaderboardSchema }),
     async handler(ctx, args) {
@@ -2987,6 +3032,7 @@ var RawActions = {
   }),
   setSoloPaused: defineAction({
     description: "Mode solo uniquement : met la partie en pause (onglet cach\xE9, page ferm\xE9e, d\xE9connexion) ou la reprend \u2014 IA en attente, session conserv\xE9e, aucune limite de temps, l'absence ne fait jamais perdre. Sans effet en multijoueur.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, paused: z.boolean() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3011,6 +3057,7 @@ var RawActions = {
   }),
   setMode: defineAction({
     description: "L'h\xF4te choisit le mode : Match \xE0 mort ou Destruction militaire.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, mode: z.enum(["mort", "destruction"]) }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3031,6 +3078,7 @@ var RawActions = {
   }),
   setMapSize: defineAction({
     description: "L'h\xF4te choisit la taille de la map dans le lobby : Petit, Moyen, Grand ou Champ de bataille (\xE9norme).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, mapSize: z.enum(["petit", "moyen", "grand", "bataille"]) }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3049,6 +3097,7 @@ var RawActions = {
   }),
   setDeck: defineAction({
     description: "Enregistre le deck du joueur dans le lobby, m\xEAme en cours de composition (0 \xE0 8 cartes, autosauvegarde \xE0 chaque ajout/retrait : maximum 3 v\xE9hicules, 2 exemplaires par carte, 1 usine), valid\xE9 c\xF4t\xE9 serveur. Aucune limite de temps dans le lobby : le deck partiel est conserv\xE9 en cas de coupure, de crash ou de reprise du salon ; il faut 8 cartes pour \xEAtre pr\xEAt.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, cards: z.array(z.string()).max(8) }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3082,6 +3131,7 @@ var RawActions = {
   }),
   setReady: defineAction({
     description: "Marque le joueur pr\xEAt (deck de 8 cartes obligatoire).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, ready: z.boolean() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3101,6 +3151,7 @@ var RawActions = {
   }),
   startGame: defineAction({
     description: "L'h\xF4te lance la partie quand les 2 joueurs sont pr\xEAts : 100 pi\xE8ces, pioche de d\xE9part.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3120,6 +3171,7 @@ var RawActions = {
   }),
   summon: defineAction({
     description: "Invoque une carte de la main en payant son co\xFBt, sur la zone de d\xE9ploiement du joueur. D\xE9blocages forc\xE9s serveur : Jeep/camion/tank l\xE9ger et usine \xE0 partir du round 4, tank lourd/h\xE9licopt\xE8re/drone \xE0 partir du round 7 (1 round = les 2 joueurs ont jou\xE9 1 tour).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, handIndex: z.number().int().min(0).max(20), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3132,6 +3184,7 @@ var RawActions = {
   }),
   useMedkit: defineAction({
     description: "Joue la carte Medkit depuis la main (30 pi\xE8ces, consomm\xE9e) : +2 c\u0153urs imm\xE9diats \xE0 un soldat alli\xE9 bless\xE9 (soldats seulement, pas les v\xE9hicules), type de cible forc\xE9 c\xF4t\xE9 serveur.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, handIndex: z.number().int().min(0).max(20), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3144,6 +3197,7 @@ var RawActions = {
   }),
   moveUnit: defineAction({
     description: "D\xE9place une unit\xE9 selon son d\xE9placement, sans traverser obstacles ni unit\xE9s.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3159,6 +3213,7 @@ var RawActions = {
   }),
   embarkJeep: defineAction({
     description: "Fait monter un soldat alli\xE9 dans une Jeep alli\xE9e vide : le soldat doit \xEAtre sur une case voisine de la Jeep (1 passager max). 1 seule action monter OU descendre par tour et par joueur (toutes Jeeps confondues). Le passager est cach\xE9 et prot\xE9g\xE9, ne peut pas agir, et meurt si la Jeep est d\xE9truite avec lui dedans.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, uid: z.number().int(), jeepUid: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3177,6 +3232,7 @@ var RawActions = {
   }),
   disembarkJeep: defineAction({
     description: "Fait descendre le passager d'une Jeep alli\xE9e sur une case libre voisine de la Jeep ; il peut ensuite agir normalement s'il n'avait pas encore agi. 1 seule action monter OU descendre par tour et par joueur (toutes Jeeps confondues) : impossible de descendre le tour m\xEAme o\xF9 il est mont\xE9.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, jeepUid: z.number().int(), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3192,6 +3248,7 @@ var RawActions = {
   }),
   attack: defineAction({
     description: "Attaque ou soin dans la port\xE9e : lancer de d\xE9 serveur, d\xE9g\xE2ts propres \xE0 chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'\xE9lite : 2 attaques par tour (arme principale puis pistolet d\xE91=0, d\xE9s2-5=0,5, d\xE96=1 c\u0153ur, cibles au choix, \xE9puis\xE9 apr\xE8s la 2e) ; explosifs en zone \xE9toile (lance-roquettes et mortier : case vis\xE9e d\xE9g\xE2ts pleins, voisins -\xBD c\u0153ur, anti-blind\xE9 +\xBD ; grenade et kamikaze : zone pleine, anti-blind\xE9 +1), mortier en tir indirect sur n'importe quelle case \xE0 port\xE9e m\xEAme vide ou non \xE9clair\xE9e sans spotter, mais aucun d\xE9g\xE2t \xE0 l'h\xE9licopt\xE8re ni au drone en vol (centre et cases voisines) ; troupe ennemie dans une for\xEAt cach\xE9e (invisible et inciblable) sauf drone/h\xE9licopt\xE8re/\xE9claireur \xE0 port\xE9e d'\xE9clairage ou unit\xE9 coll\xE9e \xE0 elle ; tirer depuis une for\xEAt vers une zone \xE9clair\xE9e pour l'adversaire r\xE9v\xE8le le tireur pendant 1 tour (tour adverse), puis il se recache au d\xE9but de son tour suivant s'il reste en for\xEAt, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), soin du M\xE9decin +1 c\u0153ur sur un soldat alli\xE9 et r\xE9paration de l'Ing\xE9nieur +1 c\u0153ur sur un v\xE9hicule alli\xE9 (recharge 2 tours) ; blindage (v\xE9hicules et usine) : infanterie -1 c\u0153ur, tank +\xBD garanti, Jeep +\xBD \xE0 50 % de chance par tir contre un blind\xE9 (annonc\xE9 au journal), h\xE9licopt\xE8re/camion d\xE9g\xE2ts normaux sans bonus, explosion +\xBD artillerie / +1 grenade-kamikaze (drone sans blindage).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int(), attackKind: z.enum(["normale", "grenade", "soin", "mine", "boost"]).optional() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3207,6 +3264,7 @@ var RawActions = {
   }),
   endTurn: defineAction({
     description: "Termine le tour (aucune limite de temps par tour, jamais de fin automatique) : le joueur suivant re\xE7oit son revenu (25 pi\xE8ces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck rem\xE9lang\xE9), jamais en Match \xE0 mort. En Match \xE0 mort, terminer avec 0 soldat/unit\xE9 d\xE9ploy\xE9 compte 1 tour sans soldat, m\xEAme sans carte d\xE9ployable ; d\xE9faite \xE0 3 tours cons\xE9cutifs, d\xE9ployer remet le compteur \xE0 z\xE9ro.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3219,6 +3277,7 @@ var RawActions = {
   }),
   concede: defineAction({
     description: "Abandonne la partie en cours.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3237,6 +3296,7 @@ var RawActions = {
   }),
   returnLobby: defineAction({
     description: "L'h\xF4te ram\xE8ne tout le monde au lobby apr\xE8s la partie.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3271,6 +3331,7 @@ var RawActions = {
   }),
   aiStep: defineAction({
     description: "Mode solo : fait jouer une action de l'IA (attaque, invocation, d\xE9placement ou fin de tour), appel\xE9e en boucle par le client avec un petit d\xE9lai.",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3294,6 +3355,7 @@ var RawActions = {
   }),
   rematch: defineAction({
     description: "Revanche directe apr\xE8s la fin : solo imm\xE9diat, multijoueur quand les deux joueurs ont vot\xE9 (m\xEAmes decks, m\xEAme mode, nouvelle map).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -3326,6 +3388,7 @@ var RawActions = {
   }),
   leaveRoom: defineAction({
     description: "Quitte le salon (lobby en multijoueur ; en solo, retour au menu et partie supprim\xE9e).",
+    privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
@@ -3426,7 +3489,8 @@ function wrapRoomActions(actions) {
   }
   return actions;
 }
-var Actions = wrapRoomActions(RawActions);
+var Actions = RawActions;
+wrapRoomActions(Actions);
 export {
   Actions
 };

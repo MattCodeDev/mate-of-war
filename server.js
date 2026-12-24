@@ -2,20 +2,19 @@
 // Client compilé Muse servi tel quel depuis public/ ; logique de jeu portée
 // telle quelle depuis server/src/actions.ts (actions.mjs). Seul le transport
 // change : POST /actions {action,args} -> {data} | {error}.
-// Base de données : salons en mémoire (comme avant) ; classement global
-// (leaderboardPlayers + leaderboardGames) persisté sur disque en JSON,
-// écriture atomique à chaque mutation, relu au démarrage. Chemin du fichier :
-// variable d'environnement MATE_OF_WAR_DATA_FILE, sinon
-// .mate-of-war-data.json à côté de server.js. Sur un hébergeur au disque
-// éphémère (Render gratuit), le classement survit aux redémarrages du
-// processus tant que le disque de l'instance vit, mais pas à un
-// redéploiement qui repart d'un disque vierge ; brancher un disque
-// persistant et pointer MATE_OF_WAR_DATA_FILE dessus pour du durable.
+// Base de données : salons en mémoire (comme avant). Classement global :
+// si MATE_OF_WAR_LEADERBOARD_DATABASE_URL est défini (Neon Postgres,
+// variable d'environnement Render uniquement, jamais commitée), toutes
+// ses opérations passent par privileged.mjs (porté tel quel depuis
+// server/src/privileged.ts) et survivent aux updates/redéploiements.
+// Sans cette variable, repli local JSON sur disque (éphémère sur Render
+// gratuit : le classement repart alors à zéro à chaque redéploiement).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Actions } from "./actions.mjs";
+import { privilegedHandlers } from "./privileged.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, "public");
@@ -183,8 +182,19 @@ function makeDb() {
   };
 }
 
-// Contexte compatible avec actions.ts (ctx.db + ctx.invalidateQueries)
-const ctx = { invalidateQueries() {}, db: () => makeDb() };
+// Contexte compatible avec actions.ts (ctx.db + ctx.invalidateQueries
+// + ctx.executePrivileged branché sur les handlers privilégiés Neon).
+const ctx = {
+  invalidateQueries() {},
+  db: () => makeDb(),
+  async executePrivileged(descriptor, args) {
+    const name = descriptor?.__privileged;
+    const handler = name && privilegedHandlers[name];
+    if (typeof handler !== "function")
+      throw new Error("Fonction privilégiée inconnue : " + String(name));
+    return handler(args);
+  },
+};
 
 const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8",
   ".css":"text/css; charset=utf-8", ".png":"image/png", ".webp":"image/webp",

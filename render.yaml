@@ -9,3 +9,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      # Chaîne de connexion Neon Postgres du classement durable.
+      # Valeur à définir dans le dashboard Render (jamais dans GitHub) ;
+      # sync: false = Render la demande à la création du blueprint.
+      - key: MATE_OF_WAR_LEADERBOARD_DATABASE_URL
+        sync: false
