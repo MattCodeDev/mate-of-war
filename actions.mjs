@@ -289,7 +289,7 @@ var CATALOG = [
     produces: 0,
     art: "jeep",
     desc: "Reconnaissance rapide \uD83D\uDD263, tir de près \uD83C\uDFAF1 — et transport : elle embarque 1 soldat allié et le dépose plus loin.",
-    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
+    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). ⚠️ 1 seule fois par tour et par joueur : monter OU descendre, pas les deux le même tour. Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
   },
   {
     id: "tank-leger",
@@ -588,6 +588,20 @@ function spawnCells(room, player) {
 }
 var visionRadius = (cardId) => cardById(cardId)?.vision ?? 2;
 var isSoldierDef = (def) => !!def && (def.kind === "troupe" || def.kind === "explosif");
+var jeepTransportTurnKey = (room, idx) => `${room.turnNumber}-${idx}`;
+var jeepTransportUsedThisTurn = (room, idx) => {
+  const turnKey = jeepTransportTurnKey(room, idx);
+  return room.jeepTransportUsedTurn === turnKey || room.units.some((u) => u.owner === idx && u.transportTurn === turnKey);
+};
+function requireJeepTransportAvailable(room, idx) {
+  if (jeepTransportUsedThisTurn(room, idx))
+    throw new Error("\uD83D\uDE99 Tu as déjà fait monter ou descendre un soldat de la Jeep ce tour : une seule fois par tour (monter OU descendre, pas les deux). Réessaie au prochain tour.");
+}
+function markJeepTransportUsed(room, idx, soldier) {
+  const turnKey = jeepTransportTurnKey(room, idx);
+  room.jeepTransportUsedTurn = turnKey;
+  soldier.transportTurn = turnKey;
+}
 var isEmbarked = (u) => u.inJeepUid !== null && u.inJeepUid !== undefined;
 var passengerOf = (room, jeep) => jeep.passengerUid ? room.units.find((u) => u.uid === jeep.passengerUid && u.inJeepUid === jeep.uid) : undefined;
 function normalizeTransport(room) {
@@ -670,7 +684,9 @@ async function loadRoom(ctx, code) {
       u.attacksUsed ??= u.attacked ? 2 : 0;
       u.passengerUid ??= null;
       u.inJeepUid ??= null;
+      u.transportTurn ??= null;
     }
+    room.jeepTransportUsedTurn ??= room.units.some((u) => u.owner === room.turn && u.transportTurn === jeepTransportTurnKey(room, room.turn)) ? jeepTransportTurnKey(room, room.turn) : null;
     normalizeTransport(room);
     return room;
   } catch {
@@ -798,6 +814,7 @@ function viewFor(room, me) {
     isHost: me === 0,
     turn: room.turn,
     turnNumber: room.turnNumber,
+    jeepTransportUsed: jeepTransportUsedThisTurn(room, me),
     turnDeadline: room.phase === "jeu" ? room.solo && room.soloPausedAt && room.turnDeadline != null ? Date.now() + Math.max(0, room.turnDeadline - room.soloPausedAt) : room.turnDeadline ?? null : null,
     soloPaused: !!(room.solo && room.soloPausedAt && room.phase === "jeu"),
     turnLimitMs: TURN_LIMIT_MS,
@@ -911,6 +928,7 @@ var viewSchema = z.object({
   isHost: z.boolean(),
   turn: z.number(),
   turnNumber: z.number(),
+  jeepTransportUsed: z.boolean(),
   turnDeadline: z.number().nullable(),
   soloPaused: z.boolean(),
   turnLimitMs: z.number(),
@@ -1186,6 +1204,7 @@ function startTurn(room, playerIdx, firstTurn) {
   if (!p)
     return;
   room.turn = playerIdx;
+  room.jeepTransportUsedTurn = null;
   room.turnDeadline = Date.now() + TURN_LIMIT_MS;
   for (const u of room.units) {
     if (u.owner === playerIdx) {
@@ -1329,6 +1348,7 @@ function performMove(room, idx, unit, col, row) {
   pushFx(room, { actor: idx, type: "deplacement", cardId: unit.cardId, fromCol, fromRow, col, row, blastRadius: 0, hits: [] });
 }
 function performEmbark(room, idx, soldier, jeep) {
+  requireJeepTransportAvailable(room, idx);
   if (jeep.cardId !== "jeep" || jeep.owner !== idx)
     throw new Error("\uD83D\uDE99 Il faut une de tes Jeeps pour embarquer un soldat.");
   if (soldier.owner !== idx || !isSoldierDef(cardById(soldier.cardId)))
@@ -1345,12 +1365,13 @@ function performEmbark(room, idx, soldier, jeep) {
   jeep.passengerUid = soldier.uid;
   soldier.col = jeep.col;
   soldier.row = jeep.row;
-  soldier.transportTurn = `${room.turnNumber}-${idx}`;
-  pushLog(room, `\uD83D\uDE99 ${cardById(soldier.cardId)?.name} de ${room.players[idx]?.name} monte dans la Jeep : passager caché et protégé, mais il mourra si la Jeep est détruite !`, { actor: idx, col: jeep.col, row: jeep.row });
+  markJeepTransportUsed(room, idx, soldier);
+  pushLog(room, `\uD83D\uDE99 ${cardById(soldier.cardId)?.name} de ${room.players[idx]?.name} monte dans la Jeep : passager caché et protégé, mais il mourra si la Jeep est détruite ! (Monter/descendre Jeep : 1 seule fois ce tour, c'est fait.)`, { actor: idx, col: jeep.col, row: jeep.row });
   pushEvent(room, "info", `\uD83D\uDE99 ${cardById(soldier.cardId)?.name} monte dans la Jeep !`, null, [jeep.col, jeep.row], idx);
   pushFx(room, { actor: idx, type: "deplacement", cardId: soldier.cardId, fromCol, fromRow, col: jeep.col, row: jeep.row, blastRadius: 0, hits: [] });
 }
 function performDisembark(room, idx, jeep, col, row) {
+  requireJeepTransportAvailable(room, idx);
   if (jeep.cardId !== "jeep" || jeep.owner !== idx)
     throw new Error("\uD83D\uDE99 Il faut une de tes Jeeps pour faire descendre un soldat.");
   const passenger = passengerOf(room, jeep);
@@ -1366,8 +1387,8 @@ function performDisembark(room, idx, jeep, col, row) {
   jeep.passengerUid = null;
   passenger.col = col;
   passenger.row = row;
-  passenger.transportTurn = `${room.turnNumber}-${idx}`;
-  pushLog(room, `\uD83D\uDE99 ${cardById(passenger.cardId)?.name} de ${room.players[idx]?.name} descend de la Jeep.`, { actor: idx, col, row });
+  markJeepTransportUsed(room, idx, passenger);
+  pushLog(room, `\uD83D\uDE99 ${cardById(passenger.cardId)?.name} de ${room.players[idx]?.name} descend de la Jeep. (Monter/descendre Jeep : 1 seule fois ce tour, c'est fait.)`, { actor: idx, col, row });
   pushEvent(room, "info", `\uD83D\uDE99 ${cardById(passenger.cardId)?.name} descend de la Jeep !`, null, [col, row], idx);
   pushFx(room, { actor: idx, type: "deplacement", cardId: passenger.cardId, fromCol: jeep.col, fromRow: jeep.row, col, row, blastRadius: 0, hits: [] });
 }
@@ -1717,6 +1738,8 @@ function aiBestAttack(room) {
 }
 function aiTransportStep(room) {
   const ai = 1;
+  if (jeepTransportUsedThisTurn(room, ai))
+    return false;
   const turnKey = `${room.turnNumber}-${ai}`;
   const aiVisible = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
   const visibleFoes = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)));
@@ -1887,7 +1910,7 @@ function aiPlayStep(room) {
         }
       } else {
         const turnKey = `${room.turnNumber}-${ai}`;
-        const slowAlly = room.units.filter((u) => u.owner === ai && !isEmbarked(u) && u.transportTurn !== turnKey && isSoldierDef(cardById(u.cardId)) && (cardById(u.cardId)?.move ?? 2) <= 1 && hexDist([unit.col, unit.row], [u.col, u.row]) > 1 && hexDist([unit.col, unit.row], [u.col, u.row]) <= 7).sort((a, b) => hexDist([unit.col, unit.row], [a.col, a.row]) - hexDist([unit.col, unit.row], [b.col, b.row]))[0];
+        const slowAlly = jeepTransportUsedThisTurn(room, ai) ? undefined : room.units.filter((u) => u.owner === ai && !isEmbarked(u) && u.transportTurn !== turnKey && isSoldierDef(cardById(u.cardId)) && (cardById(u.cardId)?.move ?? 2) <= 1 && hexDist([unit.col, unit.row], [u.col, u.row]) > 1 && hexDist([unit.col, unit.row], [u.col, u.row]) <= 7).sort((a, b) => hexDist([unit.col, unit.row], [a.col, a.row]) - hexDist([unit.col, unit.row], [b.col, b.row]))[0];
         if (slowAlly) {
           objective = [slowAlly.col, slowAlly.row];
           desired = 1;
@@ -2232,7 +2255,7 @@ var Actions = {
     }
   }),
   embarkJeep: defineAction({
-    description: "Fait monter un soldat allié dans une Jeep alliée vide : le soldat doit être sur une case voisine de la Jeep (1 passager max). Le passager est caché et protégé, ne peut pas agir, et meurt si la Jeep est détruite avec lui dedans.",
+    description: "Fait monter un soldat allié dans une Jeep alliée vide : le soldat doit être sur une case voisine de la Jeep (1 passager max). 1 seule action monter OU descendre par tour et par joueur (toutes Jeeps confondues). Le passager est caché et protégé, ne peut pas agir, et meurt si la Jeep est détruite avec lui dedans.",
     request: z.object({ ...authArgs, uid: z.number().int(), jeepUid: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2250,7 +2273,7 @@ var Actions = {
     }
   }),
   disembarkJeep: defineAction({
-    description: "Fait descendre le passager d'une Jeep alliée sur une case libre voisine de la Jeep ; il peut ensuite agir normalement s'il n'avait pas encore agi.",
+    description: "Fait descendre le passager d'une Jeep alliée sur une case libre voisine de la Jeep ; il peut ensuite agir normalement s'il n'avait pas encore agi. 1 seule action monter OU descendre par tour et par joueur (toutes Jeeps confondues) : impossible de descendre le tour même où il est monté.",
     request: z.object({ ...authArgs, jeepUid: z.number().int(), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
