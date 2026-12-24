@@ -1,15 +1,9 @@
-// stub:sdk
+// ../../../../tmp/actions-stubbed.ts
 var defineAction = (x) => x;
-var chain = new Proxy(function() {}, { get: (t, p) => chain, apply: () => chain });
+var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
-
-// stub:drizzle
 var eq = (col, val) => ({ col, val });
-
-// stub:schema
-var rooms = { code: "code" };
-
-// workspace/mate-of-war-exact-src/mate-of-war-muse/server/src/actions.ts
+var schema = { rooms: { code: "code" } };
 var CATALOG = [
   {
     id: "soldat-premier-regiment",
@@ -565,8 +559,8 @@ var isCover = (room, c, r) => !!elementAt(room, c, r)?.cover;
 var isWire = (room, c, r) => elementAt(room, c, r)?.type === "barbeles";
 function toCube(c, r) {
   const x = c - (r - (r & 1)) / 2;
-  const z2 = r;
-  return { x, y: -x - z2, z: z2 };
+  const z = r;
+  return { x, y: -x - z, z };
 }
 function hexDist(a, b) {
   const A = toCube(a[0], a[1]);
@@ -626,7 +620,7 @@ function armorDamage2(attacker, target, dmg2, explosive, dice) {
 var hearts = (hp2) => (hp2 / 2).toString().replace(".", ",");
 async function loadRoom(ctx, code) {
   const db = ctx.db();
-  const rows = await db.select().from(rooms).where(eq(rooms.code, code)).limit(1);
+  const rows = await db.select().from(schema.rooms).where(eq(schema.rooms.code, code)).limit(1);
   const row = rows[0];
   if (!row)
     return null;
@@ -654,11 +648,11 @@ async function loadRoom(ctx, code) {
 async function saveRoom(ctx, room) {
   const db = ctx.db();
   const state = JSON.stringify(room);
-  const existing = await db.select().from(rooms).where(eq(rooms.code, room.code)).limit(1);
+  const existing = await db.select().from(schema.rooms).where(eq(schema.rooms.code, room.code)).limit(1);
   if (existing[0]) {
-    await db.update(rooms).set({ state, updatedAt: Date.now() }).where(eq(rooms.code, room.code));
+    await db.update(schema.rooms).set({ state, updatedAt: Date.now() }).where(eq(schema.rooms.code, room.code));
   } else {
-    await db.insert(rooms).values({ code: room.code, state, updatedAt: Date.now() });
+    await db.insert(schema.rooms).values({ code: room.code, state, updatedAt: Date.now() });
   }
   ctx.invalidateQueries();
 }
@@ -1971,7 +1965,7 @@ var Actions = {
       const { room, idx } = await authPlayer(ctx, args.code, args.token);
       if (room.solo) {
         const db = ctx.db();
-        await db.delete(rooms).where(eq(rooms.code, room.code));
+        await db.delete(schema.rooms).where(eq(schema.rooms.code, room.code));
         ctx.invalidateQueries();
         return { ok: true };
       }
@@ -1982,7 +1976,7 @@ var Actions = {
       pushLog(room, `\uD83D\uDEAA ${name} a quitté le salon.`);
       if (room.players.length === 0) {
         const db = ctx.db();
-        await db.delete(rooms).where(eq(rooms.code, room.code));
+        await db.delete(schema.rooms).where(eq(schema.rooms.code, room.code));
         ctx.invalidateQueries();
       } else {
         await saveRoom(ctx, room);
