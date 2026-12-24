@@ -1244,13 +1244,23 @@ function applyTurnTimeout(room) {
     room.turnDeadline = Date.now() + TURN_LIMIT_MS;
     return true;
   }
-  if (Date.now() < room.turnDeadline)
-    return false;
-  const idx = room.turn;
-  pushLog(room, `⏰ Temps écoulé pour ${room.players[idx]?.name} (3 minutes max par tour) : fin de tour automatique !`);
-  pushEvent(room, "info", `⏰ Temps écoulé pour ${room.players[idx]?.name} !`, null, null, idx);
-  endTurnCore(room, idx);
-  return true;
+  let changed = false;
+  for (let guard = 0;guard < 240; guard++) {
+    if (room.phase !== "jeu" || room.turnDeadline == null || Date.now() < room.turnDeadline)
+      break;
+    const expiredDeadline = room.turnDeadline;
+    const idx = room.turn;
+    pushLog(room, `⏰ Temps écoulé pour ${room.players[idx]?.name} (3 minutes max par tour) : fin de tour automatique !`);
+    pushEvent(room, "info", `⏰ Temps écoulé pour ${room.players[idx]?.name} !`, null, null, idx);
+    endTurnCore(room, idx);
+    changed = true;
+    if (room.phase === "jeu")
+      room.turnDeadline = expiredDeadline + TURN_LIMIT_MS;
+  }
+  if (changed && room.phase === "jeu" && room.turnDeadline != null && Date.now() >= room.turnDeadline) {
+    room.turnDeadline = Date.now() + TURN_LIMIT_MS;
+  }
+  return changed;
 }
 function endTurnCore(room, idx) {
   checkEnd(room);
