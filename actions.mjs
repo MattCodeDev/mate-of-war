@@ -47,7 +47,7 @@ var CATALOG = [
     produces: 0,
     art: "eclaireur",
     desc: "L'œil de l'armée : éclairage énorme, mais tir de près seulement et fragile.",
-    ability: "Reconnaissance \uD83D\uDD264 : révèle les ennemis à 4 cases pour ton sniper. Portée de tir \uD83C\uDFAF1 seulement."
+    ability: "Reconnaissance \uD83D\uDD264 : révèle les ennemis à 4 cases pour ton sniper, y compris les troupes cachées dans les forêts \uD83C\uDF32. Portée de tir \uD83C\uDFAF1 seulement."
   },
   {
     id: "sniper",
@@ -58,7 +58,7 @@ var CATALOG = [
     range: 5,
     vision: 1,
     cost: 85,
-    damage2: [2, 4, 5],
+    damage2: [1, 2, 4],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: null,
@@ -68,8 +68,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "sniper",
-    desc: "Gros dégâts de très loin, mais presque aveugle : il lui faut un éclaireur.",
-    ability: "Tir embusqué \uD83C\uDFAF5, éclairage \uD83D\uDD261 : ne peut tirer que sur une cible révélée par un allié, un éclaireur ou ta base."
+    desc: "Tir de très loin \uD83C\uDFAF5 mais dégâts contenus (½ / 1 / 2 cœurs, 2 max au \uD83C\uDFB26), et presque aveugle : il lui faut un éclaireur.",
+    ability: "Tir embusqué \uD83C\uDFAF5, éclairage \uD83D\uDD261, dégâts ½ / 1 / 2 cœurs (jamais plus de 2, même au \uD83C\uDFB26) : ne peut tirer que sur une cible révélée par un allié, un éclaireur ou ta base."
   },
   {
     id: "mitrailleur",
@@ -104,7 +104,7 @@ var CATALOG = [
     cost: 110,
     damage2: [2, 3, 4],
     abilityDamage2: null,
-    secondDamage2: [0, 1, 1],
+    secondDamage2: [0, 1, 2],
     heal2: null,
     maxCopies: 2,
     explosive: false,
@@ -113,19 +113,20 @@ var CATALOG = [
     produces: 0,
     art: "elite",
     desc: "Le meilleur soldat : solide, mobile, et il attaque DEUX fois par tour. Au prix fort.",
-    ability: "⚔️⚔️ Double attaque : 1) arme principale (gros dégâts \uD83C\uDFAF2), 2) petit pistolet (dégâts du Médecin, ½❤️ max). Un dé par attaque, cibles séparées ou même cible, puis épuisé."
+    ability: "⚔️⚔️ Double attaque : 1) arme principale (gros dégâts \uD83C\uDFAF2), 2) pistolet \uD83D\uDD2B : dé 1 = 0, dés 2-5 = 0,5 cœur, dé 6 = 1 cœur. Un dé par attaque, cibles séparées ou même cible, puis épuisé."
   },
   {
     id: "grenadier",
     name: "Grenadier",
     kind: "troupe",
     hp: 3,
-    move: 1,
+    move: 2,
     range: 3,
     vision: 2,
     cost: 65,
     damage2: [1, 1, 3],
     abilityDamage2: [2, 3, 4],
+    abilityRange: 2,
     secondDamage2: null,
     heal2: null,
     maxCopies: 2,
@@ -134,8 +135,8 @@ var CATALOG = [
     blastRadius: 1,
     produces: 0,
     art: "grenadier",
-    desc: "Tir normal faible, mais sa grenade fait de gros dégâts en zone.",
-    ability: "Capacité Grenade ★ (au choix, recharge 3 tours) : 1 / 1,5 / 2 cœurs en zone, +1 cœur contre les véhicules blindés. Entre deux grenades, tir normal faible — et le blindage l'arrête presque toujours."
+    desc: "Déplacement \uD83D\uDC632, tir normal faible \uD83C\uDFAF3, mais sa grenade \uD83C\uDFAF2 fait de gros dégâts en zone.",
+    ability: "Capacité Grenade ★ \uD83C\uDFAF2 (au choix, recharge 3 tours) : 1 / 1,5 / 2 cœurs en zone, +1 cœur contre les blindés. La grenade se lance à 2 cases max (tir normal faible \uD83C\uDFAF3 entre deux grenades — et le blindage l'arrête presque toujours)."
   },
   {
     id: "medecin",
@@ -163,12 +164,12 @@ var CATALOG = [
     id: "ingenieur",
     name: "Ingénieur",
     kind: "troupe",
-    hp: 3,
+    hp: 2,
     move: 2,
     range: 2,
     vision: 2,
     cost: 55,
-    damage2: [0, 1, 2],
+    damage2: [0, 1, 1],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: [2, 2, 2],
@@ -178,7 +179,7 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "ingenieur",
-    desc: "Le mécano du front : dégâts faibles (1 cœur max au \uD83C\uDFB26), mais il remet les véhicules sur pied.",
+    desc: "Le mécano du front : fragile comme le Médecin (❤️2, dégâts très faibles, ½ cœur max), mais il remet les véhicules sur pied.",
     ability: "\uD83D\uDD27 Capacité Réparation (recharge 2 tours) : +1 cœur à un véhicule allié blessé à \uD83C\uDFAF2 (pas les soldats). Au choix : attaquer faiblement ou réparer."
   },
   {
@@ -193,22 +194,22 @@ var CATALOG = [
     damage2: [0, 0, 0],
     abilityDamage2: null,
     secondDamage2: null,
-    heal2: [2, 2, 2],
+    heal2: [4, 4, 4],
     maxCopies: 2,
     explosive: false,
     explosiveAbility: false,
     blastRadius: 0,
     produces: 0,
     art: "medkit",
-    desc: "Carte consommable : ne se déploie pas, se joue depuis la main sur un soldat allié blessé.",
-    ability: "\uD83E\uDE79 Joue-la depuis ta main (30 pièces) : +1 cœur immédiat à un soldat allié blessé, n'importe où sur la map. Carte consommée après usage."
+    desc: "Carte consommable : ne se déploie pas, se joue depuis la main pour soigner +2 cœurs à un soldat allié blessé.",
+    ability: "\uD83E\uDE79 Joue-la depuis ta main (30 pièces) : +2 cœurs immédiats à un soldat allié blessé, n'importe où sur la map (soldats seulement, pas les véhicules). Carte consommée après usage."
   },
   {
     id: "lance-roquettes",
     name: "Lance-roquettes",
     kind: "explosif",
     hp: 2,
-    move: 1,
+    move: 2,
     range: 3,
     vision: 2,
     cost: 80,
@@ -222,8 +223,8 @@ var CATALOG = [
     blastRadius: 1,
     produces: 0,
     art: "roquette",
-    desc: "Explosion en zone à chaque tir : centre fort, bords plus faibles, très fragile.",
-    ability: "Carte explosive : l'attaque explose en zone (étoile) et peut endommager les bases. \uD83C\uDFAF Case visée : dégâts pleins (1 / 1 / 2 cœurs) ; cases voisines : −½ cœur. \uD83D\uDCA5 Anti-blindé : +½ cœur contre les véhicules blindés. Attention au tir ami !"
+    desc: "Déplacement \uD83D\uDC632, explosion en zone à chaque tir : centre fort, bords plus faibles, très fragile.",
+    ability: "Carte explosive : l'attaque explose en zone (étoile) et peut endommager les bases. \uD83C\uDFAF Case visée : dégâts pleins (1 / 1 / 2 cœurs) ; cases voisines : −½ cœur. \uD83D\uDCA5 Anti-blindé : +½ cœur contre les blindés. Attention au tir ami !"
   },
   {
     id: "kamikaze",
@@ -254,7 +255,7 @@ var CATALOG = [
     hp: 2,
     move: 1,
     range: 5,
-    vision: 2,
+    vision: 1,
     cost: 85,
     damage2: [1, 2, 3],
     abilityDamage2: null,
@@ -266,8 +267,8 @@ var CATALOG = [
     blastRadius: 1,
     produces: 0,
     art: "mortier",
-    desc: "Artillerie \uD83C\uDFAF5, éclairage \uD83D\uDD262 : tire sur n'importe quelle case à portée, même vide ou dans le brouillard, sans éclaireur.",
-    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur), cases voisines −½ cœur (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les véhicules blindés."
+    desc: "Artillerie \uD83C\uDFAF5, éclairage \uD83D\uDD261 : tire sur n'importe quelle case à portée, même vide ou dans le brouillard, sans éclaireur.",
+    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur), cases voisines −½ cœur (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les blindés."
   },
   {
     id: "jeep",
@@ -289,7 +290,7 @@ var CATALOG = [
     produces: 0,
     art: "jeep",
     desc: "Reconnaissance rapide \uD83D\uDD263, tir de près \uD83C\uDFAF1 — et transport : elle embarque 1 soldat allié et le dépose plus loin.",
-    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). ⚠️ 1 seule fois par tour et par joueur : monter OU descendre, pas les deux le même tour. Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
+    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). ⚠️ 1 seule fois par tour et par joueur : monter OU descendre, pas les deux le même tour. Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage. \uD83D\uDE99 Bonus anti-blindé Jeep : contre un véhicule blindé, 50 % de chance de +½ cœur (pile ou face serveur à chaque tir, annoncé dans le journal) ; sinon dégâts normaux."
   },
   {
     id: "tank-leger",
@@ -311,7 +312,7 @@ var CATALOG = [
     produces: 0,
     art: "tank",
     desc: "Blindé, mobile et bon canon : un vrai char, cher mais fiable.",
-    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les véhicules blindés (bonus réservé aux tanks). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage."
+    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les blindés, à tous les coups (la Jeep n'a que 50 % de chance de l'avoir). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage."
   },
   {
     id: "tank-lourd",
@@ -319,7 +320,7 @@ var CATALOG = [
     kind: "vehicule",
     hp: 9,
     move: 1,
-    range: 3,
+    range: 2,
     vision: 2,
     cost: 180,
     damage2: [3, 4, 6],
@@ -332,8 +333,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "tank-lourd",
-    desc: "Énorme vie et canon \uD83C\uDFAF3, mais optique faible \uD83D\uDD262, très lent et très cher.",
-    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les véhicules blindés (bonus réservé aux tanks). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage."
+    desc: "Énorme vie et gros canon, mais portée courte \uD83C\uDFAF2, optique faible \uD83D\uDD262, très lent et très cher.",
+    ability: "\uD83D\uDE99 Canon énorme mais court \uD83C\uDFAF2, anti-blindé : +½ cœur contre les blindés, à tous les coups (la Jeep n'a que 50 % de chance de l'avoir). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage."
   },
   {
     id: "helicoptere",
@@ -343,7 +344,7 @@ var CATALOG = [
     move: 4,
     range: 2,
     vision: 4,
-    cost: 125,
+    cost: 150,
     damage2: [1, 3, 4],
     abilityDamage2: null,
     secondDamage2: null,
@@ -355,7 +356,7 @@ var CATALOG = [
     produces: 0,
     art: "helico",
     desc: "Reconnaissance aérienne \uD83D\uDD264, tir \uD83C\uDFAF2 : survole les obstacles, mais fragile et cher.",
-    ability: "Vol : peut traverser les obstacles pendant son déplacement. Révèle les cibles pour le sniper. Pas de bonus anti-blindé pour l'hélicoptère : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +½ artillerie / +1 grenade-kamikaze."
+    ability: "Vol : peut traverser les obstacles pendant son déplacement. Révèle les cibles pour le sniper et les troupes cachées dans les forêts \uD83C\uDF32 dans son éclairage \uD83D\uDD264. Pas de bonus anti-blindé pour l'hélicoptère : dégâts normaux contre les blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze."
   },
   {
     id: "drone",
@@ -377,7 +378,7 @@ var CATALOG = [
     produces: 0,
     art: "drone",
     desc: "Œil volant \uD83D\uDD265 sans arme \uD83C\uDFAF0 : révèle les ennemis et leur vie exacte, mais 1 seul cœur.",
-    ability: "Surveillance \uD83D\uDEF8 : vole au-dessus des obstacles, de la rivière et des unités. Les ennemis dans son éclairage \uD83D\uDD265 montrent leur vie précise. N'attaque pas. ⚠️ Véhicule léger SANS blindage : fragile, l'infanterie le descend normalement."
+    ability: "Surveillance \uD83D\uDEF8 : vole au-dessus des obstacles, de la rivière et des unités. Les ennemis dans son éclairage \uD83D\uDD265 montrent leur vie précise, y compris les troupes cachées dans les forêts \uD83C\uDF32. N'attaque pas. ⚠️ Véhicule léger SANS blindage : fragile, l'infanterie le descend normalement."
   },
   {
     id: "camion-ravitaillement",
@@ -396,10 +397,10 @@ var CATALOG = [
     explosive: false,
     explosiveAbility: false,
     blastRadius: 0,
-    produces: 5,
+    produces: 10,
     art: "camion",
-    desc: "Économie mobile : peu de dégâts, mais +5 pièces à chacun de tes tours.",
-    ability: "Production : +5 pièces au début de chacun de tes tours tant qu'il est en jeu. Pas de bonus anti-blindé pour le camion : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +½ artillerie / +1 grenade-kamikaze."
+    desc: "Économie mobile : peu de dégâts, mais +10 pièces à chacun de tes tours.",
+    ability: "Production : +10 pièces au début de chacun de tes tours tant qu'il est en jeu. Pas de bonus anti-blindé pour le camion : dégâts normaux contre les blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze."
   },
   {
     id: "usine",
@@ -418,10 +419,10 @@ var CATALOG = [
     explosive: false,
     explosiveAbility: false,
     blastRadius: 0,
-    produces: 10,
+    produces: 20,
     art: "usine",
-    desc: "Économie (+10 pièces/tour) mais immobile, sans arme et vulnérable.",
-    ability: "Production : +10 pièces au début de chacun de tes tours. Ne bouge pas, n'attaque pas. 1 seule par deck."
+    desc: "Économie (+20 pièces/tour), blindée, mais immobile et sans arme.",
+    ability: "Production : +20 pièces au début de chacun de tes tours. \uD83D\uDEE1️ Usine blindée : les tirs d'infanterie font −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; tanks +½ cœur, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze. Ne bouge pas, n'attaque pas. 1 seule par deck."
   }
 ];
 var cardById = (id) => CATALOG.find((c) => c.id === id);
@@ -547,7 +548,6 @@ var MAPS = {
   ])
 };
 var BASE_HP2 = 24;
-var TURN_LIMIT_MS = 3 * 60 * 1000;
 var SIMPLE_VEHICLE_UNLOCK_ROUND = 4;
 var HEAVY_VEHICLE_UNLOCK_ROUND = 7;
 var baseIncomeForRound = (round) => Math.min(45, 25 + 5 * Math.floor(Math.max(0, round - 1) / 2));
@@ -645,24 +645,32 @@ function randomCode() {
 }
 var rollDie = () => 1 + Math.floor(Math.random() * 6);
 var profileAmount2 = (profile, dice) => dice <= 2 ? profile[0] : dice <= 5 ? profile[1] : profile[2];
-var expectedAmount2 = (profile) => (2 * profile[0] + 3 * profile[1] + profile[2]) / 6;
+var expectedAmount2 = (profile, weights = [2, 3, 1]) => ((weights[0] ?? 0) * profile[0] + (weights[1] ?? 0) * profile[1] + (weights[2] ?? 0) * profile[2]) / 6;
+var attackRange = (def, kind) => kind === "grenade" ? def.abilityRange ?? def.range : def.range;
 var damageProfile = (def, kind, attacksUsed = 0) => kind === "grenade" && def.abilityDamage2 ? def.abilityDamage2 : attacksUsed >= 1 && def.secondDamage2 ? def.secondDamage2 : def.damage2;
+var isPistolAttack = (def, kind, attacksUsed = 0) => kind === "normale" && attacksUsed >= 1 && !!def.secondDamage2;
+var profileWeights = (def, kind, attacksUsed = 0) => isPistolAttack(def, kind, attacksUsed) ? [1, 4, 1] : [2, 3, 1];
+var attackAmount2 = (def, kind, attacksUsed, dice) => isPistolAttack(def, kind, attacksUsed) ? dice === 1 ? 0 : dice <= 5 ? 1 : 2 : profileAmount2(damageProfile(def, kind, attacksUsed), dice);
 var maxAttacks = (def) => def?.secondDamage2 ? 2 : 1;
 var coveredDamage2 = (room, col, row, dmg2) => dmg2 <= 0 ? 0 : isCover(room, col, row) ? Math.max(1, dmg2 - 1) : dmg2;
-var isArmored = (def) => !!def && def.kind === "vehicule" && def.id !== "drone";
+var isArmored = (def) => !!def && (def.kind === "vehicule" && def.id !== "drone" || def.id === "usine");
 var hasAntiArmorBonus = (def) => !!def && (def.id === "tank-leger" || def.id === "tank-lourd");
 var hasSplashFalloff = (def) => !!def && (def.id === "lance-roquettes" || def.id === "mortier");
 var explosiveAmount2 = (def, dmg2, isCenter) => hasSplashFalloff(def) && !isCenter ? Math.max(0, dmg2 - 1) : dmg2;
-function armorDamage2(attacker, target, dmg2, explosive, dice) {
+function armorDamage2(attacker, target, dmg2, explosive, dice, rollJeepBonus = false) {
   if (!isArmored(target) || dmg2 <= 0)
-    return { dmg2, armor: null };
+    return { dmg2, armor: null, jeepBonus: null };
   if (explosive)
-    return { dmg2: dmg2 + (hasSplashFalloff(attacker) ? 1 : 2), armor: "explosion" };
+    return { dmg2: dmg2 + (hasSplashFalloff(attacker) ? 1 : 2), armor: "explosion", jeepBonus: null };
   if (hasAntiArmorBonus(attacker))
-    return { dmg2: dmg2 + 1, armor: "anti-blindé" };
+    return { dmg2: dmg2 + 1, armor: "anti-blindé", jeepBonus: null };
+  if (attacker.id === "jeep" && rollJeepBonus) {
+    const won = Math.random() < 0.5;
+    return won ? { dmg2: dmg2 + 1, armor: "anti-blindé", jeepBonus: true } : { dmg2, armor: null, jeepBonus: false };
+  }
   if (attacker.kind === "vehicule")
-    return { dmg2, armor: null };
-  return { dmg2: Math.max(dice === 6 ? 1 : 0, dmg2 - 2), armor: "blindage" };
+    return { dmg2, armor: null, jeepBonus: null };
+  return { dmg2: Math.max(dice === 6 ? 1 : 0, dmg2 - 2), armor: "blindage", jeepBonus: null };
 }
 var hearts = (hp2) => (hp2 / 2).toString().replace(".", ",");
 async function loadRoom(ctx, code) {
@@ -674,6 +682,8 @@ async function loadRoom(ctx, code) {
   try {
     const room = JSON.parse(row.state);
     room.mapSize ??= "moyen";
+    room.version ??= 0;
+    room.appliedActions ??= [];
     if (room.lastEvent) {
       room.lastEvent.actor ??= null;
       room.lastEvent.dmg2 ??= null;
@@ -700,8 +710,9 @@ async function loadRoom(ctx, code) {
     return null;
   }
 }
-async function saveRoom(ctx, room) {
+async function saveRoom(ctx, room, notify = true) {
   const db = ctx.db();
+  room.version = (room.version ?? 0) + 1;
   const state = JSON.stringify(room);
   const existing = await db.select().from(schema.rooms).where(eq(schema.rooms.code, room.code)).limit(1);
   if (existing[0]) {
@@ -709,7 +720,8 @@ async function saveRoom(ctx, room) {
   } else {
     await db.insert(schema.rooms).values({ code: room.code, state, updatedAt: Date.now() });
   }
-  ctx.invalidateQueries();
+  if (notify)
+    ctx.invalidateQueries();
 }
 var SOLO_PAUSE_GAP_MS = 6000;
 function soloPauseAt(room, at, log = true) {
@@ -717,18 +729,16 @@ function soloPauseAt(room, at, log = true) {
     return false;
   room.soloPausedAt = at;
   if (log)
-    pushLog(room, "⏸️ Partie solo en pause : timer arrêté, l'IA attend ton retour. Ta session est conservée.");
+    pushLog(room, "⏸️ Partie solo en pause : l'IA attend ton retour. Ta session est conservée, aucune limite de temps.");
   return true;
 }
 function soloResume(room, now, log = true) {
   if (!room.solo || !room.soloPausedAt)
     return false;
   const pausedFor = Math.max(0, now - room.soloPausedAt);
-  if (room.phase === "jeu" && room.turnDeadline != null)
-    room.turnDeadline += pausedFor;
   room.soloPausedAt = null;
   if (log && pausedFor >= 1000)
-    pushLog(room, `▶️ Partie reprise après ${Math.round(pausedFor / 1000)} s d'absence : le timer repart où il s'était arrêté, rien n'est perdu.`);
+    pushLog(room, `▶️ Partie reprise après ${Math.round(pausedFor / 1000)} s d'absence : rien n'est perdu, aucune limite de temps.`);
   return true;
 }
 function soloPresence(room, idx, now) {
@@ -745,6 +755,16 @@ function soloPresence(room, idx, now) {
   }
   return changed;
 }
+var HEARTBEAT_SAVE_MS = 20000;
+function touchHeartbeat(room, idx, now) {
+  const p = room.players[idx];
+  if (!p || p.isAI)
+    return false;
+  if (p.lastSeenAt && now - p.lastSeenAt < HEARTBEAT_SAVE_MS)
+    return false;
+  p.lastSeenAt = now;
+  return true;
+}
 async function authPlayer(ctx, code, token, presence = "present") {
   const room = await loadRoom(ctx, code.toUpperCase());
   if (!room)
@@ -753,11 +773,12 @@ async function authPlayer(ctx, code, token, presence = "present") {
   const idx = room.players.findIndex((p) => p.tokenHash === hash);
   if (idx < 0)
     throw new Error("Tu n'es pas dans ce salon.");
-  let changed = presence === "present" ? soloPresence(room, idx, Date.now()) : false;
-  if (applyTurnTimeout(room))
+  const now = Date.now();
+  let changed = presence === "present" ? soloPresence(room, idx, now) : false;
+  if (touchHeartbeat(room, idx, now))
     changed = true;
   if (changed)
-    await saveRoom(ctx, room);
+    await saveRoom(ctx, room, false);
   return { room, idx };
 }
 function pushLog(room, text, meta) {
@@ -779,6 +800,40 @@ function pushEvent(room, kind, text, dice, cell, actor = null, dmg2 = null) {
 function pushFx(room, fx) {
   room.nextFxId ??= 1;
   room.lastFx = { ...fx, id: room.nextFxId++ };
+}
+var FOREST_SPOTTERS = new Set(["drone", "helicoptere", "eclaireur"]);
+var isForestCell = (room, c, r) => elementAt(room, c, r)?.type === "foret";
+function forestRevealedTo(room, c, r, viewer) {
+  return room.units.some((u) => {
+    if (u.owner !== viewer || isEmbarked(u))
+      return false;
+    const d = hexDist([u.col, u.row], [c, r]);
+    return d <= 1 || FOREST_SPOTTERS.has(u.cardId) && d <= visionRadius(u.cardId);
+  });
+}
+function soldierHiddenInForestAt(room, owner, cardId, c, r, viewer) {
+  return owner !== viewer && isSoldierDef(cardById(cardId)) && isForestCell(room, c, r) && !forestRevealedTo(room, c, r, viewer);
+}
+function isForestHiddenFrom(room, unit, viewer) {
+  return !isEmbarked(unit) && soldierHiddenInForestAt(room, unit.owner, unit.cardId, unit.col, unit.row, viewer);
+}
+function cellForestHiddenFrom(room, c, r, viewer) {
+  const u = room.units.find((x) => x.col === c && x.row === r && !isEmbarked(x));
+  return !!u && isForestHiddenFrom(room, u, viewer);
+}
+function isUnitVisibleTo(room, unit, viewer, visibleSet) {
+  if (isEmbarked(unit))
+    return false;
+  if (unit.owner === viewer)
+    return true;
+  if (isForestHiddenFrom(room, unit, viewer))
+    return false;
+  const set = visibleSet ?? new Set(visibleCellsFor(room, viewer).map(([c, r]) => key(c, r)));
+  return set.has(key(unit.col, unit.row));
+}
+function visibleFoesFor(room, viewer, visibleSet) {
+  const set = visibleSet ?? new Set(visibleCellsFor(room, viewer).map(([c, r]) => key(c, r)));
+  return room.units.filter((u) => u.owner !== viewer && isUnitVisibleTo(room, u, viewer, set));
 }
 function visibleCellsFor(room, me) {
   const m = mapOf(room);
@@ -814,6 +869,7 @@ function viewFor(room, me) {
   const visibleSet = new Set(visibleCells.map(([c, r]) => key(c, r)));
   return {
     code: room.code,
+    version: room.version ?? 0,
     solo: !!room.solo,
     mode: room.mode,
     phase: room.phase,
@@ -822,9 +878,7 @@ function viewFor(room, me) {
     turn: room.turn,
     turnNumber: room.turnNumber,
     jeepTransportUsed: jeepTransportUsedThisTurn(room, me),
-    turnDeadline: room.phase === "jeu" ? room.solo && room.soloPausedAt && room.turnDeadline != null ? Date.now() + Math.max(0, room.turnDeadline - room.soloPausedAt) : room.turnDeadline ?? null : null,
     soloPaused: !!(room.solo && room.soloPausedAt && room.phase === "jeu"),
-    turnLimitMs: TURN_LIMIT_MS,
     serverNow: Date.now(),
     winner: room.winner,
     winReason: room.winReason,
@@ -852,7 +906,7 @@ function viewFor(room, me) {
       nextIncome: i === me ? baseIncomeForRound(room.turnNumber + 1) + room.units.filter((u) => u.owner === i).reduce((sum, u) => sum + (cardById(u.cardId)?.produces ?? 0), 0) : null,
       emptyTurns: p.emptyTurns ?? 0
     })),
-    units: room.units.filter((u) => !isEmbarked(u) && (u.owner === me || visibleSet.has(key(u.col, u.row)))).map((u) => {
+    units: room.units.filter((u) => isUnitVisibleTo(room, u, me, visibleSet)).map((u) => {
       const def = cardById(u.cardId);
       const mine = u.owner === me;
       const droneSeen = !mine && room.units.some((d) => d.owner === me && d.cardId === "drone" && hexDist([d.col, d.row], [u.col, u.row]) <= visionRadius(d.cardId));
@@ -862,6 +916,7 @@ function viewFor(room, me) {
         cardId: u.cardId,
         col: u.col,
         row: u.row,
+        inForest: isSoldierDef(def) && isForestCell(room, u.col, u.row),
         hp2: mine || droneSeen ? u.hp2 : null,
         maxHp2: mine || droneSeen ? (def?.hp ?? 1) * 2 : null,
         moved: mine ? u.moved : false,
@@ -897,9 +952,9 @@ function viewFor(room, me) {
       for (const entry of room.log) {
         if (typeof entry === "string")
           continue;
-        if (entry.hideFrom === me && entry.col !== null && entry.row !== null && !visibleSet.has(key(entry.col, entry.row)))
+        if (entry.hideFrom === me && entry.col !== null && entry.row !== null && (!visibleSet.has(key(entry.col, entry.row)) || cellForestHiddenFrom(room, entry.col, entry.row, me)))
           continue;
-        const isHiddenFoe = entry.actor !== null && entry.actor !== me && (entry.privateTo !== null && entry.privateTo !== undefined && entry.privateTo !== me || entry.col !== null && entry.row !== null && !visibleSet.has(key(entry.col, entry.row)));
+        const isHiddenFoe = entry.actor !== null && entry.actor !== me && (entry.privateTo !== null && entry.privateTo !== undefined && entry.privateTo !== me || entry.col !== null && entry.row !== null && (!visibleSet.has(key(entry.col, entry.row)) || cellForestHiddenFrom(room, entry.col, entry.row, me)));
         if (isHiddenFoe) {
           hiddenRun++;
           continue;
@@ -918,7 +973,7 @@ function viewFor(room, me) {
         return ev;
       if (ev.actor !== null && ev.actor === me)
         return ev;
-      if (ev.actor !== null && visibleSet.has(key(ev.col, ev.row)))
+      if (ev.actor !== null && visibleSet.has(key(ev.col, ev.row)) && !cellForestHiddenFrom(room, ev.col, ev.row, me))
         return ev;
       return { ...ev, kind: "info", dice: null, dmg2: null, col: null, row: null, text: "\uD83C\uDF2B️ Action ennemie dans le brouillard." };
     })(),
@@ -929,24 +984,25 @@ function viewFor(room, me) {
       if (fx.type === "fin-tour")
         return fx;
       if (fx.actor === me) {
-        return { ...fx, hits: fx.hits.filter((h) => h.owner === me || h.cardId === "base" || visibleSet.has(key(h.col, h.row))) };
+        return { ...fx, hits: fx.hits.filter((h) => h.owner === me || h.cardId === "base" || visibleSet.has(key(h.col, h.row)) && !soldierHiddenInForestAt(room, h.owner, h.cardId, h.col, h.row, me)) };
       }
-      const targetVisible = fx.col !== null && fx.row !== null && visibleSet.has(key(fx.col, fx.row));
+      const targetVisible = fx.col !== null && fx.row !== null && visibleSet.has(key(fx.col, fx.row)) && !cellForestHiddenFrom(room, fx.col, fx.row, me);
       if (!targetVisible)
         return null;
-      const fromVisible = fx.fromCol !== null && fx.fromRow !== null && visibleSet.has(key(fx.fromCol, fx.fromRow));
+      const fromVisible = fx.fromCol !== null && fx.fromRow !== null && visibleSet.has(key(fx.fromCol, fx.fromRow)) && !(fx.cardId && soldierHiddenInForestAt(room, fx.actor, fx.cardId, fx.fromCol, fx.fromRow, me));
       return {
         ...fx,
         fromCol: fromVisible ? fx.fromCol : null,
         fromRow: fromVisible ? fx.fromRow : null,
         cardId: fromVisible ? fx.cardId : null,
-        hits: fx.hits.filter((h) => h.owner === me || visibleSet.has(key(h.col, h.row)))
+        hits: fx.hits.filter((h) => h.owner === me || visibleSet.has(key(h.col, h.row)) && !soldierHiddenInForestAt(room, h.owner, h.cardId, h.col, h.row, me))
       };
     })()
   };
 }
 var viewSchema = z.object({
   code: z.string(),
+  version: z.number(),
   solo: z.boolean(),
   mode: z.enum(["mort", "destruction"]),
   phase: z.enum(["lobby", "jeu", "fini"]),
@@ -955,9 +1011,7 @@ var viewSchema = z.object({
   turn: z.number(),
   turnNumber: z.number(),
   jeepTransportUsed: z.boolean(),
-  turnDeadline: z.number().nullable(),
   soloPaused: z.boolean(),
-  turnLimitMs: z.number(),
   serverNow: z.number(),
   winner: z.number().nullable(),
   winReason: z.string(),
@@ -987,6 +1041,7 @@ var viewSchema = z.object({
     cost: z.number(),
     damage2: z.tuple([z.number(), z.number(), z.number()]),
     abilityDamage2: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+    abilityRange: z.number().optional(),
     secondDamage2: z.tuple([z.number(), z.number(), z.number()]).nullable(),
     heal2: z.tuple([z.number(), z.number(), z.number()]).nullable(),
     maxCopies: z.number(),
@@ -1018,6 +1073,7 @@ var viewSchema = z.object({
     cardId: z.string(),
     col: z.number(),
     row: z.number(),
+    inForest: z.boolean(),
     hp2: z.number().nullable(),
     maxHp2: z.number().nullable(),
     moved: z.boolean(),
@@ -1059,7 +1115,11 @@ var viewSchema = z.object({
     }))
   }).nullable()
 });
-var authArgs = { code: z.string().min(6).max(6), token: z.string().min(8).max(128) };
+var authArgs = {
+  code: z.string().min(6).max(6),
+  token: z.string().min(8).max(128),
+  actionId: z.string().min(8).max(80).optional()
+};
 function unitAt(room, c, r) {
   return room.units.find((u) => u.col === c && u.row === r && !isEmbarked(u));
 }
@@ -1112,7 +1172,6 @@ function checkEnd(room) {
     return;
   const finish = (winner, reason) => {
     room.phase = "fini";
-    room.turnDeadline = null;
     room.soloPausedAt = null;
     room.winner = winner;
     room.winReason = reason;
@@ -1205,7 +1264,7 @@ function explode(room, attacker, target, dmg2) {
       }
       const isCenter = c === target[0] && r === target[1];
       const zoneDmg2 = explosiveAmount2(def, dmg2, isCenter);
-      const armored = def ? armorDamage2(def, cardById(victim.cardId), zoneDmg2, true, 0) : { dmg2: zoneDmg2, armor: null };
+      const armored = def ? armorDamage2(def, cardById(victim.cardId), zoneDmg2, true, 0) : { dmg2: zoneDmg2, armor: null, jeepBonus: null };
       const taken2 = coveredDamage2(room, victim.col, victim.row, armored.dmg2);
       victim.hp2 -= taken2;
       hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor });
@@ -1247,7 +1306,6 @@ function startTurn(room, playerIdx, firstTurn) {
   p.turnsStarted = (p.turnsStarted ?? 0) + 1;
   room.turn = playerIdx;
   room.jeepTransportUsedTurn = null;
-  room.turnDeadline = Date.now() + TURN_LIMIT_MS;
   for (const u of room.units) {
     if (u.owner === playerIdx) {
       u.moved = false;
@@ -1281,33 +1339,6 @@ function startTurn(room, playerIdx, firstTurn) {
       p.hand.push(drawn);
     pushLog(room, `\uD83E\uDE99 ${p.name} reçoit ${baseIncome + production} pièces (revenu ${baseIncome}${production ? ` + production ${production} : ${producers.join(", ")}` : ""})` + `${refilled ? ` · \uD83C\uDFF0 pioche vide remplie une fois de plus (${refilled} cartes remélangées, c'est la seule recharge du mode Destruction)` : ""}` + `${drawn ? " · \uD83C\uDCCF pioche 1 carte" : " · \uD83C\uDCCF pioche vide"}.`, { actor: playerIdx, privateTo: playerIdx });
   }
-}
-function applyTurnTimeout(room) {
-  if (room.phase !== "jeu")
-    return false;
-  if (room.solo && room.soloPausedAt)
-    return false;
-  if (room.turnDeadline == null) {
-    room.turnDeadline = Date.now() + TURN_LIMIT_MS;
-    return true;
-  }
-  let changed = false;
-  for (let guard = 0;guard < 240; guard++) {
-    if (room.phase !== "jeu" || room.turnDeadline == null || Date.now() < room.turnDeadline)
-      break;
-    const expiredDeadline = room.turnDeadline;
-    const idx = room.turn;
-    pushLog(room, `⏰ Temps écoulé pour ${room.players[idx]?.name} (3 minutes max par tour) : fin de tour automatique !`);
-    pushEvent(room, "info", `⏰ Temps écoulé pour ${room.players[idx]?.name} !`, null, null, idx);
-    endTurnCore(room, idx);
-    changed = true;
-    if (room.phase === "jeu")
-      room.turnDeadline = expiredDeadline + TURN_LIMIT_MS;
-  }
-  if (changed && room.phase === "jeu" && room.turnDeadline != null && Date.now() >= room.turnDeadline) {
-    room.turnDeadline = Date.now() + TURN_LIMIT_MS;
-  }
-  return changed;
 }
 function endTurnCore(room, idx) {
   checkEnd(room);
@@ -1472,7 +1503,7 @@ function performMedkit(room, idx, handIndex, col, row) {
   const maxHp2 = (patientDef?.hp ?? 1) * 2;
   if (patient.hp2 >= maxHp2)
     throw new Error("Ce soldat a déjà toute sa vie.");
-  const healed2 = Math.min(2, maxHp2 - patient.hp2);
+  const healed2 = Math.min(4, maxHp2 - patient.hp2);
   p.coins -= def.cost;
   p.hand.splice(handIndex, 1);
   patient.hp2 += healed2;
@@ -1501,9 +1532,9 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     throw new Error("Carte inconnue.");
   if (!inMap(room, col, row))
     throw new Error("Case hors de la map.");
-  if (hexDist([unit.col, unit.row], [col, row]) > def.range)
-    throw new Error(`Hors de portée (portée ${def.range}).`);
   const isGrenade = kind === "grenade";
+  if (hexDist([unit.col, unit.row], [col, row]) > attackRange(def, kind))
+    throw new Error(isGrenade ? `Grenade hors de portée : elle se lance à \uD83C\uDFAF${attackRange(def, kind)} cases max.` : `Hors de portée (portée ${def.range}).`);
   if (isGrenade) {
     if (unit.cardId !== "grenadier")
       throw new Error("Seul le Grenadier a la capacité Grenade.");
@@ -1549,8 +1580,9 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     return;
   }
   const isMortar = unit.cardId === "mortier";
-  if (!isMortar && !visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row))
-    throw new Error("\uD83C\uDF2B️ Cible non révélée : avance un éclaireur ou un allié pour l'éclairer avant de tirer (seul le mortier tire dans le brouillard).");
+  const aimedUnit = unitAt(room, col, row);
+  if (!isMortar && (!visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row) || aimedUnit !== undefined && isForestHiddenFrom(room, aimedUnit, idx)))
+    throw new Error("\uD83C\uDF2B️ Cible non révélée : avance un éclaireur ou un allié pour l'éclairer avant de tirer. \uD83C\uDF32 Une troupe dans une forêt reste cachée sauf si un drone, un hélicoptère ou un éclaireur l'éclaire, ou si une de tes unités est collée à elle. Seul le mortier tire dans le brouillard.");
   const isExplosive = def.explosive || isGrenade;
   const targetUnit = unitAt(room, col, row);
   const targetBase = baseAt(room, col, row);
@@ -1581,7 +1613,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
   const dice = rollDie();
   const attacksBefore = unit.attacksUsed ?? 0;
   const isPistol = attacksBefore >= 1 && !!def.secondDamage2;
-  const dmg2 = profileAmount2(damageProfile(def, kind, attacksBefore), dice);
+  const dmg2 = attackAmount2(def, kind, attacksBefore, dice);
   unit.attacksUsed = attacksBefore + 1;
   unit.attacked = unit.attacksUsed >= maxAttacks(def);
   if (isGrenade)
@@ -1602,14 +1634,14 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       hits
     });
   } else if (targetUnit) {
-    const armored = armorDamage2(def, cardById(targetUnit.cardId), dmg2, false, dice);
+    const armored = armorDamage2(def, cardById(targetUnit.cardId), dmg2, false, dice, true);
     const taken2 = coveredDamage2(room, targetUnit.col, targetUnit.row, armored.dmg2);
     targetUnit.hp2 -= taken2;
-    const armorNote = armored.armor === "blindage" ? taken2 === 0 ? " — \uD83D\uDEE1️ blindage : le tir ricoche, aucun dégât ! Il faut un véhicule ou une explosion ★." : " (\uD83D\uDEE1️ blindage : -1 cœur)" : armored.armor === "anti-blindé" ? " (\uD83D\uDE99 canon de tank anti-blindé : +½ cœur)" : "";
+    const armorNote = armored.armor === "blindage" ? taken2 === 0 ? " — \uD83D\uDEE1️ blindage : le tir ricoche, aucun dégât ! Il faut un véhicule ou une explosion ★." : " (\uD83D\uDEE1️ blindage : -1 cœur)" : armored.jeepBonus === true ? " (\uD83D\uDE99 bonus anti-blindé Jeep réussi : +½ cœur, 50 % de chance)" : armored.jeepBonus === false ? " (\uD83D\uDE99 bonus anti-blindé Jeep raté : dégâts normaux, 50 % de chance)" : armored.armor === "anti-blindé" ? " (\uD83D\uDE99 canon de tank anti-blindé : +½ cœur)" : "";
     const coverNote = taken2 < armored.dmg2 ? " (couvert : -½ cœur)" : "";
     const weaponNote = isPistol ? " (\uD83D\uDD2B 2e attaque au pistolet)" : def.secondDamage2 ? " (⚔️ 1re attaque, pistolet encore prêt)" : "";
     pushLog(room, `\uD83C\uDFB2 ${room.players[idx]?.name} lance le dé pour ${def.name}${weaponNote} : ${dice} → ${cardById(targetUnit.cardId)?.name} perd ${hearts(taken2)} cœur(s)${armorNote}${coverNote}.`, { actor: idx, col, row });
-    pushEvent(room, "de", `\uD83C\uDFB2 ${def.name}${isPistol ? " \uD83D\uDD2B pistolet" : ""} — dé : ${dice}, ${hearts(taken2)} cœur(s) de dégâts${armored.armor === "blindage" ? " (\uD83D\uDEE1️ blindage)" : armored.armor ? " (anti-blindé)" : ""}${coverNote}`, dice, [col, row], idx, taken2);
+    pushEvent(room, "de", `\uD83C\uDFB2 ${def.name}${isPistol ? " \uD83D\uDD2B pistolet" : ""} — dé : ${dice}, ${hearts(taken2)} cœur(s) de dégâts${armored.armor === "blindage" ? " (\uD83D\uDEE1️ blindage)" : armored.jeepBonus === true ? " (\uD83D\uDE99 anti-blindé Jeep +½❤️, 50 % réussi)" : armored.jeepBonus === false ? " (\uD83D\uDE99 anti-blindé Jeep raté, 50 %)" : armored.armor ? " (anti-blindé)" : ""}${coverNote}`, dice, [col, row], idx, taken2);
     const passengerHit = passengerDeathHit(room, targetUnit);
     pushFx(room, {
       actor: idx,
@@ -1669,8 +1701,8 @@ var effectiveProfile2 = (def, kind, target, attacksUsed = 0, zoneCenter = true) 
     armorDamage2(def, targetDef, profile[2], explosive, 6).dmg2
   ];
 };
-function killChance(room, profile, target) {
-  const bands = [[profile[0], 2], [profile[1], 3], [profile[2], 1]];
+function killChance(room, profile, target, weights = [2, 3, 1]) {
+  const bands = [[profile[0], weights[0] ?? 0], [profile[1], weights[1] ?? 0], [profile[2], weights[2] ?? 0]];
   return bands.reduce((sum, [amount, weight]) => sum + (coveredDamage2(room, target.col, target.row, amount) >= target.hp2 ? weight : 0), 0) / 6;
 }
 var targetValue = (u) => cardById(u.cardId)?.cost ?? 40;
@@ -1705,7 +1737,7 @@ function aiBestAttack(room) {
       return 18;
     if (d.produces > 0)
       return 4 + d.produces * 1.2;
-    if (d.id === "drone" || d.id === "eclaireur")
+    if (d.id === "drone" || d.id === "eclaireur" || d.id === "helicoptere")
       return 14;
     if (d.id === "sniper" || d.id === "mortier" || d.id === "lance-roquettes")
       return 11;
@@ -1713,8 +1745,10 @@ function aiBestAttack(room) {
   };
   const singleScore = (def, kind, target, attacksUsed = 0, zoneCenter = true) => {
     const profile = effectiveProfile2(def, kind, target, attacksUsed, zoneCenter);
-    const expected = Math.min(expectedAmount2(profile), target.hp2);
-    const kill = killChance(room, profile, target);
+    const jeepVsArmor = def.id === "jeep" && kind === "normale" && isArmored(cardById(target.cardId));
+    const weights = profileWeights(def, kind, attacksUsed);
+    const expected = Math.min(((weights[0] ?? 0) * coveredDamage2(room, target.col, target.row, profile[0]) + (weights[1] ?? 0) * coveredDamage2(room, target.col, target.row, profile[1]) + (weights[2] ?? 0) * coveredDamage2(room, target.col, target.row, profile[2])) / 6 + (jeepVsArmor ? 0.5 : 0), target.hp2);
+    const kill = jeepVsArmor ? (killChance(room, profile, target, weights) + killChance(room, [profile[0] + 1, profile[1] + 1, profile[2] + 1], target, weights)) / 2 : killChance(room, profile, target, weights);
     return expected * (7 + targetValue(target) / 14) + kill * (34 + targetValue(target) * 0.45) + kill * roleBonus(target) + expected * roleBonus(target) / 10;
   };
   for (const unit of room.units.filter((u) => u.owner === ai && !u.attacked && !isEmbarked(u))) {
@@ -1761,7 +1795,7 @@ function aiBestAttack(room) {
           targets.push([c, r]);
         }
     } else {
-      targets = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)) && hexDist([unit.col, unit.row], [u.col, u.row]) <= def.range).map((u) => [u.col, u.row]);
+      targets = visibleFoesFor(room, ai, aiVisible).filter((u) => hexDist([unit.col, unit.row], [u.col, u.row]) <= def.range).map((u) => [u.col, u.row]);
       if ((def.explosive || grenadeReady) && room.mode === "destruction") {
         const foeBase = mapOf(room).bases[0];
         if (foeBase && hexDist([unit.col, unit.row], foeBase) <= def.range)
@@ -1773,6 +1807,8 @@ function aiBestAttack(room) {
       const targetBase = baseAt(room, tc, tr);
       const kinds = grenadeReady ? ["grenade", "normale"] : ["normale"];
       for (const kind of kinds) {
+        if (hexDist([unit.col, unit.row], [tc, tr]) > attackRange(def, kind))
+          continue;
         const explosive = def.explosive || kind === "grenade";
         if (!explosive) {
           if (target)
@@ -1781,7 +1817,7 @@ function aiBestAttack(room) {
         }
         const profile = damageProfile(def, kind, unit.attacksUsed ?? 0);
         const expected = expectedAmount2(profile);
-        const zone = room.units.filter((u) => !isEmbarked(u) && (u.owner === ai || aiVisible.has(key(u.col, u.row))) && hexDist([u.col, u.row], [tc, tr]) <= def.blastRadius);
+        const zone = room.units.filter((u) => isUnitVisibleTo(room, u, ai, aiVisible) && hexDist([u.col, u.row], [tc, tr]) <= def.blastRadius);
         const hits = zone.filter((u) => u.owner !== ai);
         const ownHits = zone.filter((u) => u.owner === ai && u.uid !== unit.uid);
         const foeBaseCell = room.mode === "destruction" ? mapOf(room).bases.find(([bc, br], bi) => bi !== ai && hexDist([bc, br], [tc, tr]) <= def.blastRadius) : undefined;
@@ -1792,7 +1828,7 @@ function aiBestAttack(room) {
         if (ownScore > foeScore && !baseHit)
           continue;
         let score = foeScore - ownScore + (baseHit ? baseExpected * 17 + (targetBase >= 0 && targetBase !== ai ? 18 : 0) : 0);
-        if (kind === "grenade" && hits.length < 2 && !baseHit && !(target && isArmored(cardById(target.cardId))) && !(target && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0), target) >= 0.5))
+        if (kind === "grenade" && hits.length < 2 && !baseHit && !(target && isArmored(cardById(target.cardId))) && !(target && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0), target, profileWeights(def, kind, unit.attacksUsed ?? 0)) >= 0.5))
           score -= 30;
         const blindMortar = unit.cardId === "mortier" && hits.length === 0 && !baseHit;
         if (blindMortar) {
@@ -1801,7 +1837,7 @@ function aiBestAttack(room) {
           const unseenZone = zoneCellsCount(room, tc, tr, def.blastRadius, aiVisible);
           score = 3 + unseenZone * 0.3 + (foeBase ? Math.max(0, 8 - hexDist([tc, tr], foeBase)) : 0) + (tc < foeSpawnCols ? 5 : 0) - ownScore;
         }
-        const fallbackOnly = blindMortar || unit.cardId === "kamikaze" && !(hits.length >= 2 || baseHit || expected * hits.length >= 5 || target !== undefined && isArmored(cardById(target.cardId)) || target !== undefined && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0), target) >= 0.5 && targetValue(target) >= 55);
+        const fallbackOnly = blindMortar || unit.cardId === "kamikaze" && !(hits.length >= 2 || baseHit || expected * hits.length >= 5 || target !== undefined && isArmored(cardById(target.cardId)) || target !== undefined && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0), target, profileWeights(def, kind, unit.attacksUsed ?? 0)) >= 0.5 && targetValue(target) >= 55);
         consider({ unit, col: tc, row: tr, score, fallbackOnly, kind });
       }
     }
@@ -1814,7 +1850,7 @@ function aiTransportStep(room) {
     return false;
   const turnKey = `${room.turnNumber}-${ai}`;
   const aiVisible = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
-  const visibleFoes = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)));
+  const visibleFoes = visibleFoesFor(room, ai, aiVisible);
   const objectiveFor = (from) => {
     if (visibleFoes.length > 0) {
       const nearest = [...visibleFoes].sort((a, b) => hexDist([from.col, from.row], [a.col, a.row]) - hexDist([from.col, from.row], [b.col, b.row]))[0];
@@ -1843,6 +1879,8 @@ function aiTransportStep(room) {
       let score = -hexDist([c, r], objective) * 3 + (jeep.col - c) * 0.5;
       if (isCover(room, c, r))
         score += 2;
+      if (isForestCell(room, c, r))
+        score += 3;
       if (visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= (passengerDef?.range ?? 1)))
         score += 7;
       if ((passengerDef?.hp ?? 3) <= 2 && visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= (cardById(f.cardId)?.range ?? 1)))
@@ -1895,7 +1933,10 @@ function aiPlayStep(room) {
         return false;
       const maxHp2 = (cardById(u.cardId)?.hp ?? 1) * 2;
       return maxHp2 - u.hp2 >= 2 && (u.hp2 <= maxHp2 / 2 || targetValue(u) >= 65);
-    }).sort((a, b) => targetValue(b) - targetValue(a))[0];
+    }).sort((a, b) => {
+      const score = (u) => Math.min(4, (cardById(u.cardId)?.hp ?? 1) * 2 - u.hp2) * 10 + targetValue(u) / 5 + (u.hp2 <= 2 ? 20 : 0);
+      return score(b) - score(a);
+    })[0];
     if (patient) {
       performMedkit(room, ai, medkitIndex, patient.col, patient.row);
       return;
@@ -1921,13 +1962,13 @@ function aiPlayStep(room) {
         return;
       if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
         return;
-      let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 7 ? 6 : 2.5) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? def.id === "kamikaze" ? 4 : 6 : 0) + (def.abilityDamage2 ? expectedAmount2(def.abilityDamage2) * 3 : 0) - def.cost * 0.08;
+      let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2, [1, 4, 1]) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 7 ? 6 : 2.5) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? def.id === "kamikaze" ? 4 : 6 : 0) + (def.abilityDamage2 ? expectedAmount2(def.abilityDamage2) * 3 : 0) - def.cost * 0.08;
       if (def.kind === "vehicule" && room.turnNumber === vehicleUnlockRound(def))
         score += 18;
       if (def.produces > 0 && combatAllies >= 2)
         score += def.produces * 1.4;
-      if (def.produces > 0 && room.turnNumber >= 9)
-        score -= (room.turnNumber - 8) * 5;
+      if (def.produces > 0 && room.turnNumber >= 11)
+        score -= (room.turnNumber - 10) * 5;
       if (def.id === "medecin" && wounded)
         score += 20;
       if (def.id === "ingenieur" && allies.some((u) => cardById(u.cardId)?.kind === "vehicule" && u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2))
@@ -1962,9 +2003,11 @@ function aiPlayStep(room) {
       if (def.id === "jeep" && allies.some((u) => isSoldierDef(cardById(u.cardId)) && (cardById(u.cardId)?.move ?? 2) <= 1))
         score += 16;
       const aiVisibleNow = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
-      const foeArmored = room.units.some((u) => u.owner !== ai && !isEmbarked(u) && aiVisibleNow.has(key(u.col, u.row)) && isArmored(cardById(u.cardId)));
+      const foeArmored = visibleFoesFor(room, ai, aiVisibleNow).some((u) => isArmored(cardById(u.cardId)));
       if (foeArmored && (def.explosive || def.explosiveAbility || hasAntiArmorBonus(def)))
         score += 16;
+      if (foeArmored && def.id === "jeep")
+        score += 8;
       if (allies.length === 0 && expectedAmount2(def.damage2) <= 1 && !def.heal2)
         score -= 40;
       if (score > bestScore) {
@@ -1976,7 +2019,7 @@ function aiPlayStep(room) {
       const chosen = cardById(p.hand[bestHand] ?? "");
       const stayBack = !!chosen && (chosen.produces > 0 || chosen.range >= 4 || !!chosen.heal2);
       const aiVisibleSpawn = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
-      const visibleFoesSpawn = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisibleSpawn.has(key(u.col, u.row)));
+      const visibleFoesSpawn = visibleFoesFor(room, ai, aiVisibleSpawn);
       const cellScore = ([c, r]) => {
         let score = -Math.abs(r - Math.floor(mapOf(room).rows / 2)) * 0.7;
         score += stayBack ? c * 1.4 : -c * 1.4;
@@ -1997,14 +2040,14 @@ function aiPlayStep(room) {
   }
   let bestMove = null;
   const aiVisible = new Set(visibleCellsFor(room, ai).map(([c, r]) => key(c, r)));
-  const visibleFoes = room.units.filter((u) => u.owner !== ai && !isEmbarked(u) && aiVisible.has(key(u.col, u.row)));
+  const visibleFoes = visibleFoesFor(room, ai, aiVisible);
   for (const unit of room.units.filter((u) => u.owner === ai && !u.moved && !isEmbarked(u))) {
     const def = cardById(unit.cardId);
     if (!def || def.move === 0 || def.produces > 0)
       continue;
     const explosive = def.explosive || unit.cardId === "grenadier";
     let objective = null;
-    let desired = Math.max(1, def.range);
+    let desired = unit.cardId === "grenadier" && (unit.grenadeCooldown ?? 0) === 0 ? attackRange(def, "grenade") : Math.max(1, def.range);
     if (unit.cardId === "jeep") {
       const passenger = passengerOf(room, unit);
       if (passenger) {
@@ -2077,6 +2120,10 @@ function aiPlayStep(room) {
         gain = 0.12 - Math.abs(r - objective[1]) * 0.01;
       if (isCover(room, c, r))
         gain += 0.4;
+      if (isSoldierDef(def) && isForestCell(room, c, r))
+        gain += 0.9 + (def.hp <= 3 || unit.hp2 <= 3 ? 0.6 : 0);
+      if (isSoldierDef(def) && isForestCell(room, unit.col, unit.row) && !isForestCell(room, c, r))
+        gain -= 0.5;
       if (!unit.attacked && def.range > 0 && visibleFoes.some((f) => hexDist([c, r], [f.col, f.row]) <= def.range))
         gain += 1.6;
       if (def.vision >= 3) {
@@ -2086,6 +2133,10 @@ function aiPlayStep(room) {
             if (hexDist([cc, rr], [c, r]) <= def.vision && !aiVisible.has(key(cc, rr)))
               fresh++;
         gain += Math.min(2.2, fresh * 0.08);
+        if (FOREST_SPOTTERS.has(unit.cardId)) {
+          const forests = mapOf(room).elements.filter((e) => e.type === "foret" && hexDist([e.col, e.row], [c, r]) <= def.vision).length;
+          gain += Math.min(1.2, forests * 0.3);
+        }
       }
       if (def.heal2 && room.units.some((u) => {
         if (u.owner !== ai || u.uid === unit.uid || isEmbarked(u))
@@ -2118,7 +2169,7 @@ function aiPlayStep(room) {
   }
   endTurnCore(room, ai);
 }
-var Actions = {
+var RawActions = {
   createRoom: defineAction({
     description: "Crée un salon privé Mate of War et renvoie son code de 6 lettres et le jeton secret de l'hôte.",
     request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional() }),
@@ -2208,7 +2259,7 @@ var Actions = {
     }
   }),
   getState: defineAction({
-    description: "Renvoie l'état du salon filtré pour ce joueur (synchronisation par polling).",
+    description: "Renvoie l'état du salon filtré pour ce joueur (synchronisation par polling, heartbeat : le salon n'expire jamais tant qu'un joueur est présent, aucune limite de temps dans le lobby ni en partie).",
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2217,7 +2268,7 @@ var Actions = {
     }
   }),
   setSoloPaused: defineAction({
-    description: "Mode solo uniquement : met la partie en pause (onglet caché, page fermée, déconnexion) ou la reprend — timer de tour gelé, IA en attente, session conservée, l'absence ne fait jamais perdre. Sans effet en multijoueur.",
+    description: "Mode solo uniquement : met la partie en pause (onglet caché, page fermée, déconnexion) ou la reprend — IA en attente, session conservée, aucune limite de temps, l'absence ne fait jamais perdre. Sans effet en multijoueur.",
     request: z.object({ ...authArgs, paused: z.boolean() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2236,7 +2287,7 @@ var Actions = {
         changed = true;
       }
       if (changed)
-        await saveRoom(ctx, room);
+        await saveRoom(ctx, room, false);
       return { view: viewFor(room, idx) };
     }
   }),
@@ -2278,15 +2329,13 @@ var Actions = {
     }
   }),
   setDeck: defineAction({
-    description: "Enregistre le deck de 8 cartes du joueur (maximum 3 véhicules, 2 exemplaires par carte, 1 usine), validé côté serveur.",
+    description: "Enregistre le deck du joueur dans le lobby, même en cours de composition (0 à 8 cartes, autosauvegarde à chaque ajout/retrait : maximum 3 véhicules, 2 exemplaires par carte, 1 usine), validé côté serveur. Aucune limite de temps dans le lobby : le deck partiel est conservé en cas de coupure, de crash ou de reprise du salon ; il faut 8 cartes pour être prêt.",
     request: z.object({ ...authArgs, cards: z.array(z.string()).max(8) }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
       const { room, idx } = await authPlayer(ctx, args.code, args.token);
       if (room.phase !== "lobby")
         throw new Error("Le deck se compose dans le lobby.");
-      if (args.cards.length !== 8)
-        throw new Error("Ton deck doit contenir exactement 8 cartes.");
       let vehicles = 0;
       const copies = new Map;
       for (const id of args.cards) {
@@ -2306,8 +2355,9 @@ var Actions = {
       if (!p)
         throw new Error("Joueur introuvable.");
       p.deck = args.cards;
-      p.ready = false;
-      await saveRoom(ctx, room);
+      if (p.deck.length !== 8)
+        p.ready = false;
+      await saveRoom(ctx, room, false);
       return { view: viewFor(room, idx) };
     }
   }),
@@ -2362,7 +2412,7 @@ var Actions = {
     }
   }),
   useMedkit: defineAction({
-    description: "Joue la carte Medkit depuis la main (30 pièces, consommée) : +1 cœur immédiat à un soldat allié blessé, type de cible forcé côté serveur.",
+    description: "Joue la carte Medkit depuis la main (30 pièces, consommée) : +2 cœurs immédiats à un soldat allié blessé (soldats seulement, pas les véhicules), type de cible forcé côté serveur.",
     request: z.object({ ...authArgs, handIndex: z.number().int().min(0).max(20), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2422,7 +2472,7 @@ var Actions = {
     }
   }),
   attack: defineAction({
-    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet faible, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, Grenade du Grenadier en recharge 3 tours, soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage véhicule : infanterie -1 cœur, tank +½ (Jeep/hélicoptère/camion : dégâts normaux sans bonus), explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
+    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int(), attackKind: z.enum(["normale", "grenade", "soin"]).optional() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2437,7 +2487,7 @@ var Actions = {
     }
   }),
   endTurn: defineAction({
-    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck remélangé), jamais en Match à mort. En Match à mort, terminer avec 0 soldat/unité déployé compte 1 tour sans soldat, même sans carte déployable ; défaite à 3 tours consécutifs, déployer remet le compteur à zéro.",
+    description: "Termine le tour (aucune limite de temps par tour, jamais de fin automatique) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck remélangé), jamais en Match à mort. En Match à mort, terminer avec 0 soldat/unité déployé compte 1 tour sans soldat, même sans carte déployable ; défaite à 3 tours consécutifs, déployer remet le compteur à zéro.",
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2457,7 +2507,6 @@ var Actions = {
       if (room.phase !== "jeu")
         throw new Error("Aucune partie en cours.");
       room.phase = "fini";
-      room.turnDeadline = null;
       room.soloPausedAt = null;
       room.winner = idx === 0 ? 1 : 0;
       room.winReason = `\uD83C\uDFF3️ ${room.players[idx]?.name} abandonne : ${room.players[room.winner]?.name} gagne !`;
@@ -2478,7 +2527,6 @@ var Actions = {
       if (room.phase === "lobby")
         throw new Error("Vous êtes déjà dans le lobby.");
       room.phase = "lobby";
-      room.turnDeadline = null;
       room.soloPausedAt = null;
       room.units = [];
       room.winner = null;
@@ -2510,13 +2558,13 @@ var Actions = {
         throw new Error("Seul le joueur humain peut faire jouer l'IA.");
       if (room.phase === "jeu" && !room.soloPausedAt && room.soloLastSeenAt && Date.now() - room.soloLastSeenAt > SOLO_PAUSE_GAP_MS) {
         soloPauseAt(room, room.soloLastSeenAt);
-        await saveRoom(ctx, room);
+        await saveRoom(ctx, room, false);
       }
       if (room.soloPausedAt)
         return { view: viewFor(room, idx) };
       if (room.phase === "jeu" && room.turn === 1) {
         aiPlayStep(room);
-        await saveRoom(ctx, room);
+        await saveRoom(ctx, room, false);
       }
       return { view: viewFor(room, idx) };
     }
@@ -2569,6 +2617,81 @@ var Actions = {
     }
   })
 };
+var roomLocks = new Map;
+function withRoomLock(code, fn) {
+  const prev = roomLocks.get(code) ?? Promise.resolve();
+  let release = () => {};
+  const mine = new Promise((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => mine);
+  roomLocks.set(code, chained);
+  return prev.then(fn).finally(() => {
+    release();
+    if (roomLocks.get(code) === chained)
+      roomLocks.delete(code);
+  });
+}
+var DEDUPE_ACTIONS = new Set([
+  "setMode",
+  "setMapSize",
+  "setDeck",
+  "setReady",
+  "startGame",
+  "summon",
+  "useMedkit",
+  "moveUnit",
+  "embarkJeep",
+  "disembarkJeep",
+  "attack",
+  "endTurn",
+  "concede",
+  "returnLobby",
+  "rematch"
+]);
+function wrapRoomActions(actions) {
+  for (const [name, def] of Object.entries(actions)) {
+    const action = def;
+    const original = action.handler;
+    action.handler = async (ctx, args) => {
+      const code = typeof args?.code === "string" ? args.code.toUpperCase() : null;
+      if (!code)
+        return original(ctx, args);
+      return withRoomLock(code, async () => {
+        const actionId = typeof args.actionId === "string" ? args.actionId : null;
+        const token = typeof args.token === "string" ? args.token : null;
+        const dedupe = !!actionId && !!token && DEDUPE_ACTIONS.has(name);
+        if (dedupe) {
+          const room = await loadRoom(ctx, code);
+          if (room) {
+            const hash = await hashToken(token);
+            const idx = room.players.findIndex((p) => p.tokenHash === hash);
+            if (idx >= 0 && (room.appliedActions ?? []).includes(`${idx}:${actionId}`)) {
+              if (touchHeartbeat(room, idx, Date.now()))
+                await saveRoom(ctx, room, false);
+              return { view: viewFor(room, idx) };
+            }
+          }
+        }
+        const result = await original(ctx, args);
+        if (dedupe) {
+          const room = await loadRoom(ctx, code);
+          if (room) {
+            const hash = await hashToken(token);
+            const idx = room.players.findIndex((p) => p.tokenHash === hash);
+            if (idx >= 0) {
+              room.appliedActions = [...room.appliedActions ?? [], `${idx}:${actionId}`].slice(-64);
+              await saveRoom(ctx, room, false);
+            }
+          }
+        }
+        return result;
+      });
+    };
+  }
+  return actions;
+}
+var Actions = wrapRoomActions(RawActions);
 export {
   Actions
 };
