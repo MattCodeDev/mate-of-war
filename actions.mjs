@@ -1,4 +1,4 @@
-// ../../tmp/actions-stubbed.ts
+// ../../actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -58,7 +58,7 @@ var CATALOG = [
     range: 5,
     vision: 1,
     cost: 85,
-    damage2: [1, 2, 4],
+    damage2: [2, 3, 4],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: null,
@@ -68,8 +68,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "sniper",
-    desc: "Tir de très loin \uD83C\uDFAF5 mais dégâts contenus (½ / 1 / 2 cœurs, 2 max au \uD83C\uDFB26), et presque aveugle : il lui faut un éclaireur.",
-    ability: "Tir embusqué \uD83C\uDFAF5, éclairage \uD83D\uDD261, dégâts ½ / 1 / 2 cœurs (jamais plus de 2, même au \uD83C\uDFB26) : ne peut tirer que sur une cible révélée par un allié, un éclaireur ou ta base."
+    desc: "Tir de très loin \uD83C\uDFAF5, dégâts 1 / 1,5 / 2 cœurs, mais presque aveugle : il lui faut un éclaireur.",
+    ability: "Tir embusqué \uD83C\uDFAF5, éclairage \uD83D\uDD261, dégâts 1 / 1,5 / 2 cœurs selon le dé : ne peut tirer que sur une cible révélée par un allié, un éclaireur ou ta base."
   },
   {
     id: "mitrailleur",
