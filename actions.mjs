@@ -1,4 +1,4 @@
-// ../../tmp/actions-stubbed.ts
+// actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -1077,19 +1077,24 @@ var hasSplashFalloff = (def) => !!def && (def.id === "lance-roquettes" || def.id
 var explosiveAmount2 = (def, dmg2, isCenter) => hasSplashFalloff(def) && !isCenter ? Math.max(0, dmg2 - 1) : dmg2;
 function armorDamage2(attacker, target, dmg2, explosive, dice, rollJeepBonus = false) {
   if (!isArmored(target) || dmg2 <= 0)
-    return { dmg2, armor: null, jeepBonus: null };
-  if (explosive)
-    return { dmg2: dmg2 + (hasSplashFalloff(attacker) ? 1 : 2), armor: "explosion", jeepBonus: null };
+    return { dmg2, armor: null, armorDelta2: 0, jeepBonus: null };
+  if (explosive) {
+    const bonus2 = hasSplashFalloff(attacker) ? 1 : 2;
+    return { dmg2: dmg2 + bonus2, armor: "explosion", armorDelta2: bonus2, jeepBonus: null };
+  }
   if (hasAntiArmorBonus(attacker))
-    return { dmg2: dmg2 + 1, armor: "anti-blind\xE9", jeepBonus: null };
+    return { dmg2: dmg2 + 1, armor: "anti-blind\xE9", armorDelta2: 1, jeepBonus: null };
   if (attacker.id === "jeep" && rollJeepBonus) {
     const won = Math.random() < 0.5;
-    return won ? { dmg2: dmg2 + 1, armor: "anti-blind\xE9", jeepBonus: true } : { dmg2, armor: null, jeepBonus: false };
+    return won ? { dmg2: dmg2 + 1, armor: "anti-blind\xE9", armorDelta2: 1, jeepBonus: true } : { dmg2, armor: null, armorDelta2: 0, jeepBonus: false };
   }
   if (attacker.kind === "vehicule")
-    return { dmg2, armor: null, jeepBonus: null };
-  return { dmg2: Math.max(dice === 6 ? 1 : 0, dmg2 - 2), armor: "blindage", jeepBonus: null };
+    return { dmg2, armor: null, armorDelta2: 0, jeepBonus: null };
+  const after2 = Math.max(dice === 6 ? 1 : 0, dmg2 - 2);
+  const armorDelta2 = dmg2 === 1 ? -1 : after2 - dmg2;
+  return { dmg2: after2, armor: "blindage", armorDelta2, jeepBonus: null };
 }
+var armorHearts = (delta2) => Math.abs(delta2) === 1 ? "\xBD" : hearts(Math.abs(delta2));
 var hearts = (hp2) => (hp2 / 2).toString().replace(".", ",");
 async function loadRoom(ctx, code) {
   const db = ctx.db();
@@ -1588,6 +1593,7 @@ var viewSchema = z.object({
       cardId: z.string(),
       owner: z.number(),
       armor: z.enum(["blindage", "anti-blind\xE9", "explosion", "vol"]).nullable().optional(),
+      armorDelta2: z.number().optional(),
       revealed: z.boolean().optional()
     }))
   }).nullable()
@@ -1746,14 +1752,14 @@ function explode(room, attacker, target, dmg2) {
         continue;
       }
       const zoneDmg2 = explosiveAmount2(def, dmg2, isCenter);
-      const armored = def ? armorDamage2(def, cardById(victim.cardId), zoneDmg2, true, 0) : { dmg2: zoneDmg2, armor: null, jeepBonus: null };
+      const armored = def ? armorDamage2(def, cardById(victim.cardId), zoneDmg2, true, 0) : { dmg2: zoneDmg2, armor: null, armorDelta2: 0, jeepBonus: null };
       const taken2 = coveredDamage2(room, victim.col, victim.row, armored.dmg2);
       victim.hp2 -= taken2;
-      hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor, revealed: isForestShotRevealed(room, victim) });
+      hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor, armorDelta2: armored.armorDelta2, revealed: isForestShotRevealed(room, victim) });
       const passengerHit = passengerDeathHit(room, victim);
       if (passengerHit)
         hits.push(passengerHit);
-      pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} c\u0153ur(s) dans l'explosion${zoneDmg2 < dmg2 ? " (bord de zone : -\xBD c\u0153ur)" : ""}${armored.armor ? ` (\uD83D\uDCA5 anti-blind\xE9 : +${hasSplashFalloff(def) ? "\xBD" : "1"} c\u0153ur)` : ""}${taken2 < armored.dmg2 ? " (couvert : -\xBD c\u0153ur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner, revealed: isForestShotRevealed(room, victim) });
+      pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} c\u0153ur(s) dans l'explosion${zoneDmg2 < dmg2 ? " (bord de zone : -\xBD c\u0153ur)" : ""}${armored.armor ? ` (\uD83D\uDCA5 anti-blind\xE9 : +${armorHearts(armored.armorDelta2)} c\u0153ur)` : ""}${taken2 < armored.dmg2 ? " (couvert : -\xBD c\u0153ur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner, revealed: isForestShotRevealed(room, victim) });
     }
     const b = baseAt(room, c, r);
     if (b >= 0) {
@@ -1809,7 +1815,7 @@ function triggerMineIfAny(room, unit) {
     row: unit.row,
     blastRadius: 0,
     hits: [
-      { col: unit.col, row: unit.row, dmg2: taken2, died: unit.hp2 <= 0, cardId: unit.cardId, owner: unit.owner, armor: isArmored(def) ? "explosion" : null, revealed: true },
+      { col: unit.col, row: unit.row, dmg2: taken2, died: unit.hp2 <= 0, cardId: unit.cardId, owner: unit.owner, armor: isArmored(def) ? "explosion" : null, armorDelta2: isArmored(def) ? 2 : 0, revealed: true },
       ...passengerHit ? [passengerHit] : []
     ]
   });
@@ -2244,11 +2250,11 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     const armored = armorDamage2(def, cardById(targetUnit.cardId), dmg2, false, dice, true);
     const taken2 = coveredDamage2(room, targetUnit.col, targetUnit.row, armored.dmg2);
     targetUnit.hp2 -= taken2;
-    const armorNote = armored.armor === "blindage" ? taken2 === 0 ? " \u2014 \uD83D\uDEE1\uFE0F blindage : le tir ricoche, aucun d\xE9g\xE2t ! Il faut un v\xE9hicule ou une explosion \u2605." : " (\uD83D\uDEE1\uFE0F blindage : -1 c\u0153ur)" : armored.jeepBonus === true ? " (\uD83D\uDE99 bonus anti-blind\xE9 Jeep r\xE9ussi : +\xBD c\u0153ur, 50 % de chance)" : armored.jeepBonus === false ? " (\uD83D\uDE99 bonus anti-blind\xE9 Jeep rat\xE9 : d\xE9g\xE2ts normaux, 50 % de chance)" : armored.armor === "anti-blind\xE9" ? " (\uD83D\uDE99 canon de tank anti-blind\xE9 : +\xBD c\u0153ur)" : "";
+    const armorNote = armored.armor === "blindage" ? taken2 === 0 ? ` \u2014 \uD83D\uDEE1\uFE0F blindage : -${armorHearts(armored.armorDelta2)} c\u0153ur, le tir ricoche, aucun d\xE9g\xE2t ! Il faut un v\xE9hicule ou une explosion \u2605.` : ` (\uD83D\uDEE1\uFE0F blindage : -${armorHearts(armored.armorDelta2)} c\u0153ur${dice === 6 && dmg2 <= 2 ? ", critique : \xBD c\u0153ur minimum" : ""})` : armored.jeepBonus === true ? " (\uD83D\uDE99 bonus anti-blind\xE9 Jeep r\xE9ussi : +\xBD c\u0153ur, 50 % de chance)" : armored.jeepBonus === false ? " (\uD83D\uDE99 bonus anti-blind\xE9 Jeep rat\xE9 : d\xE9g\xE2ts normaux, 50 % de chance)" : armored.armor === "anti-blind\xE9" ? " (\uD83D\uDE99 canon de tank anti-blind\xE9 : +\xBD c\u0153ur)" : "";
     const coverNote = taken2 < armored.dmg2 ? " (couvert : -\xBD c\u0153ur)" : "";
     const weaponNote = isPistol ? " (\uD83D\uDD2B 2e attaque au pistolet)" : def.secondDamage2 ? " (\u2694\uFE0F 1re attaque, pistolet encore pr\xEAt)" : "";
     pushLog(room, `\uD83C\uDFB2 ${room.players[idx]?.name} lance le d\xE9 pour ${def.name}${weaponNote} : ${dice} \u2192 ${cardById(targetUnit.cardId)?.name} perd ${hearts(taken2)} c\u0153ur(s)${armorNote}${coverNote}${boostNote}.`, { actor: idx, col, row });
-    pushEvent(room, "de", `\uD83C\uDFB2 ${def.name}${isPistol ? " \uD83D\uDD2B pistolet" : ""} \u2014 d\xE9 : ${dice}, ${hearts(taken2)} c\u0153ur(s) de d\xE9g\xE2ts${armored.armor === "blindage" ? " (\uD83D\uDEE1\uFE0F blindage)" : armored.jeepBonus === true ? " (\uD83D\uDE99 anti-blind\xE9 Jeep +\xBD\u2764\uFE0F, 50 % r\xE9ussi)" : armored.jeepBonus === false ? " (\uD83D\uDE99 anti-blind\xE9 Jeep rat\xE9, 50 %)" : armored.armor ? " (anti-blind\xE9)" : ""}${coverNote}`, dice, [col, row], idx, taken2);
+    pushEvent(room, "de", `\uD83C\uDFB2 ${def.name}${isPistol ? " \uD83D\uDD2B pistolet" : ""} \u2014 d\xE9 : ${dice}, ${hearts(taken2)} c\u0153ur(s) de d\xE9g\xE2ts${armored.armor === "blindage" ? ` (\uD83D\uDEE1\uFE0F blindage -${armorHearts(armored.armorDelta2)}\u2764\uFE0F)` : armored.jeepBonus === true ? " (\uD83D\uDE99 anti-blind\xE9 Jeep +\xBD\u2764\uFE0F, 50 % r\xE9ussi)" : armored.jeepBonus === false ? " (\uD83D\uDE99 anti-blind\xE9 Jeep rat\xE9, 50 %)" : armored.armor ? " (anti-blind\xE9)" : ""}${coverNote}`, dice, [col, row], idx, taken2);
     const passengerHit = passengerDeathHit(room, targetUnit);
     pushFx(room, {
       actor: idx,
@@ -2260,7 +2266,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       row,
       blastRadius: 0,
       hits: [
-        { col, row, dmg2: taken2, died: targetUnit.hp2 <= 0, cardId: targetUnit.cardId, owner: targetUnit.owner, armor: armored.armor, revealed: isForestShotRevealed(room, targetUnit) },
+        { col, row, dmg2: taken2, died: targetUnit.hp2 <= 0, cardId: targetUnit.cardId, owner: targetUnit.owner, armor: armored.armor, armorDelta2: armored.armorDelta2, revealed: isForestShotRevealed(room, targetUnit) },
         ...passengerHit ? [passengerHit] : []
       ]
     });
