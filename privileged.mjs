@@ -269,7 +269,7 @@ var privilegedHandlers = definePrivilegedHandlers(privileged, {
                                      + mate_of_war_leaderboard_players.solo_d + mate_of_war_leaderboard_players.multi_w
                                      + mate_of_war_leaderboard_players.multi_l + mate_of_war_leaderboard_players.multi_d
                                    AND other.updated_at < mate_of_war_leaderboard_players.updated_at)))))
-                   ) END AS rank
+                   )) END AS rank
                  FROM mate_of_war_leaderboard_players
                  WHERE device_hash = $1`, [args.myHash]) : Promise.resolve([])
         ]);
