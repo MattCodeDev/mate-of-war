@@ -97,7 +97,7 @@ var CATALOG = [
     id: "soldat-elite",
     name: "Soldat d'élite",
     kind: "troupe",
-    hp: 5,
+    hp: 4,
     move: 2,
     range: 2,
     vision: 2,
@@ -112,8 +112,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "elite",
-    desc: "Le meilleur soldat : solide, mobile, et il attaque DEUX fois par tour. Au prix fort.",
-    ability: "⚔️⚔️ Double attaque : 1) arme principale (gros dégâts \uD83C\uDFAF2), 2) pistolet \uD83D\uDD2B : dé 1 = 0, dés 2-5 = 0,5 cœur, dé 6 = 1 cœur. Un dé par attaque, cibles séparées ou même cible, puis épuisé."
+    desc: "Le meilleur soldat : ❤️4, mobile, et il attaque DEUX fois par tour. Au prix fort.",
+    ability: "❤️4 cœurs. ⚔️⚔️ Double attaque : 1) arme principale (gros dégâts \uD83C\uDFAF2), 2) pistolet \uD83D\uDD2B : dé 1 = 0, dés 2-5 = 0,5 cœur, dé 6 = 1 cœur. Un dé par attaque, cibles séparées ou même cible, puis épuisé."
   },
   {
     id: "grenadier",
@@ -267,8 +267,8 @@ var CATALOG = [
     blastRadius: 1,
     produces: 0,
     art: "mortier",
-    desc: "Artillerie \uD83C\uDFAF5, éclairage \uD83D\uDD261 : tire sur n'importe quelle case à portée, même vide ou dans le brouillard, sans éclaireur.",
-    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur), cases voisines −½ cœur (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les blindés."
+    desc: "Artillerie \uD83C\uDFAF5, éclairage \uD83D\uDD261 : tire sur n'importe quelle case à portée, même vide ou dans le brouillard, sans éclaireur. Aucun dégât à l'hélicoptère ni au drone, en vol.",
+    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur), cases voisines −½ cœur (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les blindés au sol. ✈️ Hélicoptère et drone en vol : aucun dégât du mortier, ni au centre ni sur les cases voisines."
   },
   {
     id: "jeep",
@@ -342,7 +342,7 @@ var CATALOG = [
     kind: "vehicule",
     hp: 3,
     move: 4,
-    range: 2,
+    range: 3,
     vision: 4,
     cost: 150,
     damage2: [1, 3, 4],
@@ -355,8 +355,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "helico",
-    desc: "Reconnaissance aérienne \uD83D\uDD264, tir \uD83C\uDFAF2 : survole les obstacles, mais fragile et cher.",
-    ability: "Vol : peut traverser les obstacles pendant son déplacement. Révèle les cibles pour le sniper et les troupes cachées dans les forêts \uD83C\uDF32 dans son éclairage \uD83D\uDD264. Pas de bonus anti-blindé pour l'hélicoptère : dégâts normaux contre les blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze."
+    desc: "Reconnaissance aérienne \uD83D\uDD264, tir \uD83C\uDFAF3 : survole les obstacles, mais fragile et cher.",
+    ability: "\uD83C\uDFAF3 portée d'attaque, \uD83D\uDD264 éclairage. Vol : peut traverser les obstacles pendant son déplacement. Révèle les cibles pour le sniper et les troupes cachées dans les forêts \uD83C\uDF32 dans son éclairage \uD83D\uDD264. Pas de bonus anti-blindé pour l'hélicoptère : dégâts normaux contre les blindés. ✈️ En vol : le mortier ne lui fait aucun dégât, ni au centre ni en bord de zone. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze."
   },
   {
     id: "drone",
@@ -378,7 +378,7 @@ var CATALOG = [
     produces: 0,
     art: "drone",
     desc: "Œil volant \uD83D\uDD265 sans arme \uD83C\uDFAF0 : révèle les ennemis et leur vie exacte, mais 1 seul cœur.",
-    ability: "Surveillance \uD83D\uDEF8 : vole au-dessus des obstacles, de la rivière et des unités. Les ennemis dans son éclairage \uD83D\uDD265 montrent leur vie précise, y compris les troupes cachées dans les forêts \uD83C\uDF32. N'attaque pas. ⚠️ Véhicule léger SANS blindage : fragile, l'infanterie le descend normalement."
+    ability: "Surveillance \uD83D\uDEF8 : vole au-dessus des obstacles, de la rivière et des unités. Les ennemis dans son éclairage \uD83D\uDD265 montrent leur vie précise, y compris les troupes cachées dans les forêts \uD83C\uDF32. N'attaque pas. ✈️ En vol : le mortier ne lui fait aucun dégât, ni au centre ni en bord de zone. ⚠️ Véhicule léger SANS blindage : fragile, l'infanterie le descend normalement."
   },
   {
     id: "camion-ravitaillement",
@@ -421,8 +421,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 20,
     art: "usine",
-    desc: "Économie (+20 pièces/tour), blindée, mais immobile et sans arme.",
-    ability: "Production : +20 pièces au début de chacun de tes tours. \uD83D\uDEE1️ Usine blindée : les tirs d'infanterie font −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; tanks +½ cœur, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze. Ne bouge pas, n'attaque pas. 1 seule par deck."
+    desc: "Économie (+20 pièces/tour), blindée, mais immobile et sans arme. Déployable à partir du round 4 seulement.",
+    ability: "\uD83D\uDD12 Déploiement à partir du round 4 (pas avant). Production : +20 pièces au début de chacun de tes tours. \uD83D\uDEE1️ Usine blindée : les tirs d'infanterie font −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; tanks +½ cœur, Jeep +½ à 50 % de chance, explosions ★ +½ artillerie / +1 grenade-kamikaze. Ne bouge pas, n'attaque pas. 1 seule par deck."
   }
 ];
 var cardById = (id) => CATALOG.find((c) => c.id === id);
@@ -549,11 +549,17 @@ var MAPS = {
 };
 var BASE_HP2 = 24;
 var SIMPLE_VEHICLE_UNLOCK_ROUND = 4;
+var FACTORY_UNLOCK_ROUND = 4;
 var HEAVY_VEHICLE_UNLOCK_ROUND = 7;
 var baseIncomeForRound = (round) => Math.min(45, 25 + 5 * Math.floor(Math.max(0, round - 1) / 2));
 var DEATHMATCH_EMPTY_TURN_LIMIT = 3;
 var SIMPLE_VEHICLES = new Set(["jeep", "camion-ravitaillement", "tank-leger"]);
 var vehicleUnlockRound = (def) => SIMPLE_VEHICLES.has(def.id) ? SIMPLE_VEHICLE_UNLOCK_ROUND : HEAVY_VEHICLE_UNLOCK_ROUND;
+var deployUnlockRound = (def) => def.id === "usine" ? FACTORY_UNLOCK_ROUND : def.kind === "vehicule" ? vehicleUnlockRound(def) : null;
+var isDeployLocked = (def, round) => {
+  const unlock = deployUnlockRound(def);
+  return unlock !== null && round < unlock;
+};
 var key = (c, r) => `${c},${r}`;
 var mapOf = (room) => MAPS[room.mapSize ?? "moyen"];
 var inMap = (room, c, r) => {
@@ -655,6 +661,8 @@ var maxAttacks = (def) => def?.secondDamage2 ? 2 : 1;
 var coveredDamage2 = (room, col, row, dmg2) => dmg2 <= 0 ? 0 : isCover(room, col, row) ? Math.max(1, dmg2 - 1) : dmg2;
 var isArmored = (def) => !!def && (def.kind === "vehicule" && def.id !== "drone" || def.id === "usine");
 var hasAntiArmorBonus = (def) => !!def && (def.id === "tank-leger" || def.id === "tank-lourd");
+var isFlying = (def) => !!def && (def.id === "helicoptere" || def.id === "drone");
+var mortarImmune = (attacker, target) => attacker?.id === "mortier" && isFlying(target);
 var hasSplashFalloff = (def) => !!def && (def.id === "lance-roquettes" || def.id === "mortier");
 var explosiveAmount2 = (def, dmg2, isCenter) => hasSplashFalloff(def) && !isCenter ? Math.max(0, dmg2 - 1) : dmg2;
 function armorDamage2(attacker, target, dmg2, explosive, dice, rollJeepBonus = false) {
@@ -702,6 +710,9 @@ async function loadRoom(ctx, code) {
       u.passengerUid ??= null;
       u.inJeepUid ??= null;
       u.transportTurn ??= null;
+      if (u.cardId === "soldat-elite")
+        u.hp2 = Math.min(u.hp2, 8);
+      u.forestRevealedUntilSeq ??= null;
     }
     room.jeepTransportUsedTurn ??= room.units.some((u) => u.owner === room.turn && u.transportTurn === jeepTransportTurnKey(room, room.turn)) ? jeepTransportTurnKey(room, room.turn) : null;
     normalizeTransport(room);
@@ -782,7 +793,7 @@ async function authPlayer(ctx, code, token, presence = "present") {
   return { room, idx };
 }
 function pushLog(room, text, meta) {
-  const entry = meta ? { text, actor: meta.actor, col: meta.col ?? null, row: meta.row ?? null, hideFrom: meta.hideFrom ?? null, privateTo: meta.privateTo ?? null } : { text, actor: null, col: null, row: null, hideFrom: null, privateTo: null };
+  const entry = meta ? { text, actor: meta.actor, col: meta.col ?? null, row: meta.row ?? null, hideFrom: meta.hideFrom ?? null, privateTo: meta.privateTo ?? null, revealed: meta.revealed ?? false } : { text, actor: null, col: null, row: null, hideFrom: null, privateTo: null, revealed: false };
   room.log = [...room.log.slice(-59), entry];
 }
 function pushEvent(room, kind, text, dice, cell, actor = null, dmg2 = null) {
@@ -814,8 +825,16 @@ function forestRevealedTo(room, c, r, viewer) {
 function soldierHiddenInForestAt(room, owner, cardId, c, r, viewer) {
   return owner !== viewer && isSoldierDef(cardById(cardId)) && isForestCell(room, c, r) && !forestRevealedTo(room, c, r, viewer);
 }
+var turnSeq = (room) => (Math.max(1, room.turnNumber) - 1) * 2 + room.turn;
+function isForestShotRevealed(room, unit) {
+  return !isEmbarked(unit) && isSoldierDef(cardById(unit.cardId)) && isForestCell(room, unit.col, unit.row) && unit.forestRevealedUntilSeq !== null && unit.forestRevealedUntilSeq !== undefined && turnSeq(room) <= unit.forestRevealedUntilSeq;
+}
 function isForestHiddenFrom(room, unit, viewer) {
-  return !isEmbarked(unit) && soldierHiddenInForestAt(room, unit.owner, unit.cardId, unit.col, unit.row, viewer);
+  return !isForestShotRevealed(room, unit) && !isEmbarked(unit) && soldierHiddenInForestAt(room, unit.owner, unit.cardId, unit.col, unit.row, viewer);
+}
+function cellForestShotRevealed(room, c, r, viewer) {
+  const u = room.units.find((x) => x.col === c && x.row === r && !isEmbarked(x));
+  return !!u && u.owner !== viewer && isForestShotRevealed(room, u);
 }
 function cellForestHiddenFrom(room, c, r, viewer) {
   const u = room.units.find((x) => x.col === c && x.row === r && !isEmbarked(x));
@@ -825,6 +844,8 @@ function isUnitVisibleTo(room, unit, viewer, visibleSet) {
   if (isEmbarked(unit))
     return false;
   if (unit.owner === viewer)
+    return true;
+  if (isForestShotRevealed(room, unit))
     return true;
   if (isForestHiddenFrom(room, unit, viewer))
     return false;
@@ -917,6 +938,8 @@ function viewFor(room, me) {
         col: u.col,
         row: u.row,
         inForest: isSoldierDef(def) && isForestCell(room, u.col, u.row),
+        forestHidden: mine && isForestHiddenFrom(room, u, me === 0 ? 1 : 0),
+        forestRevealed: isForestShotRevealed(room, u),
         hp2: mine || droneSeen ? u.hp2 : null,
         maxHp2: mine || droneSeen ? (def?.hp ?? 1) * 2 : null,
         moved: mine ? u.moved : false,
@@ -952,9 +975,9 @@ function viewFor(room, me) {
       for (const entry of room.log) {
         if (typeof entry === "string")
           continue;
-        if (entry.hideFrom === me && entry.col !== null && entry.row !== null && (!visibleSet.has(key(entry.col, entry.row)) || cellForestHiddenFrom(room, entry.col, entry.row, me)))
+        if (!entry.revealed && entry.hideFrom === me && entry.col !== null && entry.row !== null && (!visibleSet.has(key(entry.col, entry.row)) || cellForestHiddenFrom(room, entry.col, entry.row, me)))
           continue;
-        const isHiddenFoe = entry.actor !== null && entry.actor !== me && (entry.privateTo !== null && entry.privateTo !== undefined && entry.privateTo !== me || entry.col !== null && entry.row !== null && (!visibleSet.has(key(entry.col, entry.row)) || cellForestHiddenFrom(room, entry.col, entry.row, me)));
+        const isHiddenFoe = entry.actor !== null && entry.actor !== me && !entry.revealed && (entry.privateTo !== null && entry.privateTo !== undefined && entry.privateTo !== me || entry.col !== null && entry.row !== null && (!visibleSet.has(key(entry.col, entry.row)) || cellForestHiddenFrom(room, entry.col, entry.row, me)) && !cellForestShotRevealed(room, entry.col, entry.row, me));
         if (isHiddenFoe) {
           hiddenRun++;
           continue;
@@ -984,18 +1007,18 @@ function viewFor(room, me) {
       if (fx.type === "fin-tour")
         return fx;
       if (fx.actor === me) {
-        return { ...fx, hits: fx.hits.filter((h) => h.owner === me || h.cardId === "base" || visibleSet.has(key(h.col, h.row)) && !soldierHiddenInForestAt(room, h.owner, h.cardId, h.col, h.row, me)) };
+        return { ...fx, hits: fx.hits.filter((h) => h.owner === me || h.cardId === "base" || h.revealed || visibleSet.has(key(h.col, h.row)) && !soldierHiddenInForestAt(room, h.owner, h.cardId, h.col, h.row, me)) };
       }
-      const targetVisible = fx.col !== null && fx.row !== null && visibleSet.has(key(fx.col, fx.row)) && !cellForestHiddenFrom(room, fx.col, fx.row, me);
+      const targetVisible = fx.col !== null && fx.row !== null && (visibleSet.has(key(fx.col, fx.row)) && !cellForestHiddenFrom(room, fx.col, fx.row, me) || cellForestShotRevealed(room, fx.col, fx.row, me) || fx.hits.some((h) => h.revealed));
       if (!targetVisible)
         return null;
-      const fromVisible = fx.fromCol !== null && fx.fromRow !== null && visibleSet.has(key(fx.fromCol, fx.fromRow)) && !(fx.cardId && soldierHiddenInForestAt(room, fx.actor, fx.cardId, fx.fromCol, fx.fromRow, me));
+      const fromVisible = fx.fromCol !== null && fx.fromRow !== null && (visibleSet.has(key(fx.fromCol, fx.fromRow)) && !(fx.cardId && soldierHiddenInForestAt(room, fx.actor, fx.cardId, fx.fromCol, fx.fromRow, me)) || cellForestShotRevealed(room, fx.fromCol, fx.fromRow, me));
       return {
         ...fx,
         fromCol: fromVisible ? fx.fromCol : null,
         fromRow: fromVisible ? fx.fromRow : null,
         cardId: fromVisible ? fx.cardId : null,
-        hits: fx.hits.filter((h) => h.owner === me || visibleSet.has(key(h.col, h.row)) && !soldierHiddenInForestAt(room, h.owner, h.cardId, h.col, h.row, me))
+        hits: fx.hits.filter((h) => h.owner === me || h.revealed || visibleSet.has(key(h.col, h.row)) && !soldierHiddenInForestAt(room, h.owner, h.cardId, h.col, h.row, me))
       };
     })()
   };
@@ -1074,6 +1097,8 @@ var viewSchema = z.object({
     col: z.number(),
     row: z.number(),
     inForest: z.boolean(),
+    forestHidden: z.boolean(),
+    forestRevealed: z.boolean(),
     hp2: z.number().nullable(),
     maxHp2: z.number().nullable(),
     moved: z.boolean(),
@@ -1111,7 +1136,8 @@ var viewSchema = z.object({
       died: z.boolean(),
       cardId: z.string(),
       owner: z.number(),
-      armor: z.enum(["blindage", "anti-blindé", "explosion"]).nullable().optional()
+      armor: z.enum(["blindage", "anti-blindé", "explosion", "vol"]).nullable().optional(),
+      revealed: z.boolean().optional()
     }))
   }).nullable()
 });
@@ -1214,14 +1240,14 @@ function removeDead(room, hideFrom) {
     if (passenger && passenger.hp2 > 0) {
       passenger.hp2 = 0;
       passengerDeaths.add(passenger.uid);
-      pushLog(room, `\uD83D\uDC80 ${cardById(passenger.cardId)?.name} de ${room.players[passenger.owner]?.name} meurt dans la Jeep détruite !`, { actor: passenger.owner, col: jeep.col, row: jeep.row, hideFrom: passenger.owner === hideFrom ? undefined : hideFrom });
+      pushLog(room, `\uD83D\uDC80 ${cardById(passenger.cardId)?.name} de ${room.players[passenger.owner]?.name} meurt dans la Jeep détruite !`, { actor: passenger.owner, col: jeep.col, row: jeep.row, hideFrom: passenger.owner === hideFrom ? undefined : hideFrom, revealed: isForestShotRevealed(room, jeep) });
     }
   }
   const dead = room.units.filter((u) => u.hp2 <= 0);
   for (const u of dead) {
     if (passengerDeaths.has(u.uid))
       continue;
-    pushLog(room, `\uD83D\uDC80 ${cardById(u.cardId)?.name} de ${room.players[u.owner]?.name} est détruit.`, { actor: u.owner, col: u.col, row: u.row, hideFrom: u.owner === hideFrom ? undefined : hideFrom });
+    pushLog(room, `\uD83D\uDC80 ${cardById(u.cardId)?.name} de ${room.players[u.owner]?.name} est détruit.`, { actor: u.owner, col: u.col, row: u.row, hideFrom: u.owner === hideFrom ? undefined : hideFrom, revealed: isForestShotRevealed(room, u) });
   }
   room.units = room.units.filter((u) => u.hp2 > 0);
   normalizeTransport(room);
@@ -1263,15 +1289,20 @@ function explode(room, attacker, target, dmg2) {
         }
       }
       const isCenter = c === target[0] && r === target[1];
+      if (mortarImmune(def, cardById(victim.cardId))) {
+        hits.push({ col: victim.col, row: victim.row, dmg2: 0, died: false, cardId: victim.cardId, owner: victim.owner, armor: "vol", revealed: isForestShotRevealed(room, victim) });
+        pushLog(room, `✈️ ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} est en vol : le mortier ne lui fait aucun dégât${isCenter ? " (centre de la zone)" : " (bord de zone)"}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner, revealed: isForestShotRevealed(room, victim) });
+        continue;
+      }
       const zoneDmg2 = explosiveAmount2(def, dmg2, isCenter);
       const armored = def ? armorDamage2(def, cardById(victim.cardId), zoneDmg2, true, 0) : { dmg2: zoneDmg2, armor: null, jeepBonus: null };
       const taken2 = coveredDamage2(room, victim.col, victim.row, armored.dmg2);
       victim.hp2 -= taken2;
-      hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor });
+      hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor, revealed: isForestShotRevealed(room, victim) });
       const passengerHit = passengerDeathHit(room, victim);
       if (passengerHit)
         hits.push(passengerHit);
-      pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} cœur(s) dans l'explosion${zoneDmg2 < dmg2 ? " (bord de zone : -½ cœur)" : ""}${armored.armor ? ` (\uD83D\uDCA5 anti-blindé : +${hasSplashFalloff(def) ? "½" : "1"} cœur)` : ""}${taken2 < armored.dmg2 ? " (couvert : -½ cœur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner });
+      pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} cœur(s) dans l'explosion${zoneDmg2 < dmg2 ? " (bord de zone : -½ cœur)" : ""}${armored.armor ? ` (\uD83D\uDCA5 anti-blindé : +${hasSplashFalloff(def) ? "½" : "1"} cœur)` : ""}${taken2 < armored.dmg2 ? " (couvert : -½ cœur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner, revealed: isForestShotRevealed(room, victim) });
     }
     const b = baseAt(room, c, r);
     if (b >= 0) {
@@ -1305,6 +1336,9 @@ function startTurn(room, playerIdx, firstTurn) {
   const isFirstTurn = firstTurn || (p.turnsStarted ?? 0) === 0;
   p.turnsStarted = (p.turnsStarted ?? 0) + 1;
   room.turn = playerIdx;
+  for (const u of room.units)
+    if (u.forestRevealedUntilSeq !== null && u.forestRevealedUntilSeq !== undefined && turnSeq(room) > u.forestRevealedUntilSeq)
+      u.forestRevealedUntilSeq = null;
   room.jeepTransportUsedTurn = null;
   for (const u of room.units) {
     if (u.owner === playerIdx) {
@@ -1362,7 +1396,7 @@ function endTurnCore(room, idx) {
   const next = idx === 0 ? 1 : 0;
   if (next === 0) {
     room.turnNumber++;
-    pushLog(room, room.turnNumber === SIMPLE_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE99 Round ${room.turnNumber} : véhicules simples débloqués (Jeep, camion, tank léger) ! Tank lourd, hélicoptère et drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber === HEAVY_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE81 Round ${room.turnNumber} : tank lourd, hélicoptère et drone débloqués ! Tous les véhicules sont disponibles.` : `\uD83D\uDD04 Round ${room.turnNumber} · revenu de base ${baseIncomeForRound(room.turnNumber)} pièces.`);
+    pushLog(room, room.turnNumber === SIMPLE_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE99\uD83C\uDFED Round ${room.turnNumber} : véhicules simples (Jeep, camion, tank léger) et usine débloqués ! Tank lourd, hélicoptère et drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber === HEAVY_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE81 Round ${room.turnNumber} : tank lourd, hélicoptère et drone débloqués ! Tous les véhicules sont disponibles.` : `\uD83D\uDD04 Round ${room.turnNumber} · revenu de base ${baseIncomeForRound(room.turnNumber)} pièces.`);
   }
   pushLog(room, `\uD83D\uDD1A ${room.players[idx]?.name} termine son tour.`);
   pushFx(room, { actor: idx, type: "fin-tour", cardId: null, fromCol: null, fromRow: null, col: null, row: null, blastRadius: 0, hits: [] });
@@ -1388,8 +1422,8 @@ function performSummon(room, idx, handIndex, col, row) {
     throw new Error("Carte inconnue.");
   if (def.kind === "soin")
     throw new Error("Le Medkit ne se déploie pas : joue-le depuis ta main sur un soldat allié blessé.");
-  if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
-    throw new Error(`\uD83D\uDE99 ${def.name} verrouillé : déploiement possible à partir du round ${vehicleUnlockRound(def)} (round actuel : ${room.turnNumber}). Jeep/camion/tank léger au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. 1 round = les 2 joueurs ont joué 1 tour.`);
+  if (isDeployLocked(def, room.turnNumber))
+    throw new Error(`${def.id === "usine" ? "\uD83C\uDFED" : "\uD83D\uDE99"} ${def.name} verrouillé${def.id === "usine" ? "e" : ""} : déploiement possible à partir du round ${deployUnlockRound(def)} (round actuel : ${room.turnNumber}). Jeep/camion/tank léger et usine au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. 1 round = les 2 joueurs ont joué 1 tour.`);
   if (p.coins < def.cost)
     throw new Error(`Pas assez de pièces : il faut ${def.cost}, tu as ${p.coins}.`);
   if (!spawnCells(room, idx).some(([c, r]) => c === col && r === row))
@@ -1411,7 +1445,8 @@ function performSummon(room, idx, handIndex, col, row) {
     grenadeCooldown: 0,
     healCooldown: 0,
     passengerUid: null,
-    inJeepUid: null
+    inJeepUid: null,
+    forestRevealedUntilSeq: null
   });
   p.emptyTurns = 0;
   pushLog(room, `\uD83E\uDE96 ${p.name} invoque ${def.name} pour ${def.cost} pièces.`, { actor: idx, col, row });
@@ -1581,7 +1616,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
   }
   const isMortar = unit.cardId === "mortier";
   const aimedUnit = unitAt(room, col, row);
-  if (!isMortar && (!visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row) || aimedUnit !== undefined && isForestHiddenFrom(room, aimedUnit, idx)))
+  if (!isMortar && !(aimedUnit !== undefined && isForestShotRevealed(room, aimedUnit)) && (!visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row) || aimedUnit !== undefined && isForestHiddenFrom(room, aimedUnit, idx)))
     throw new Error("\uD83C\uDF2B️ Cible non révélée : avance un éclaireur ou un allié pour l'éclairer avant de tirer. \uD83C\uDF32 Une troupe dans une forêt reste cachée sauf si un drone, un hélicoptère ou un éclaireur l'éclaire, ou si une de tes unités est collée à elle. Seul le mortier tire dans le brouillard.");
   const isExplosive = def.explosive || isGrenade;
   const targetUnit = unitAt(room, col, row);
@@ -1610,6 +1645,10 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     if (targetUnit.owner === idx)
       throw new Error("Tu ne peux pas attaquer ta propre unité.");
   }
+  const foeIdx = idx === 0 ? 1 : 0;
+  const forestShotReveals = isSoldierDef(def) && isForestCell(room, unit.col, unit.row) && visibleCellsFor(room, foeIdx).some(([c, r]) => c === col && r === row);
+  if (forestShotReveals)
+    unit.forestRevealedUntilSeq = turnSeq(room) + 1;
   const dice = rollDie();
   const attacksBefore = unit.attacksUsed ?? 0;
   const isPistol = attacksBefore >= 1 && !!def.secondDamage2;
@@ -1653,12 +1692,14 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       row,
       blastRadius: 0,
       hits: [
-        { col, row, dmg2: taken2, died: targetUnit.hp2 <= 0, cardId: targetUnit.cardId, owner: targetUnit.owner, armor: armored.armor },
+        { col, row, dmg2: taken2, died: targetUnit.hp2 <= 0, cardId: targetUnit.cardId, owner: targetUnit.owner, armor: armored.armor, revealed: isForestShotRevealed(room, targetUnit) },
         ...passengerHit ? [passengerHit] : []
       ]
     });
     removeDead(room);
   }
+  if (forestShotReveals && unit.hp2 > 0)
+    pushLog(room, `\uD83D\uDC41️ ${def.name} de ${room.players[idx]?.name} tire depuis la forêt vers une zone éclairée : il est révélé pendant 1 tour, puis il se recachera s'il reste en forêt.`, { actor: idx, col: unit.col, row: unit.row, revealed: true });
   checkEnd(room);
 }
 function startGameCore(room) {
@@ -1682,7 +1723,7 @@ function startGameCore(room) {
     p.hand = pile.splice(0, 4);
     p.drawPile = pile;
   }
-  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : `\uD83D\uDC80 ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé = défaite. Pioche sans recharge : les cartes détruites ne reviennent pas.`}`);
+  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) et usine au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : `\uD83D\uDC80 ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé = défaite. Pioche sans recharge : les cartes détruites ne reviennent pas.`}`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
@@ -1691,6 +1732,8 @@ var AI_DECKS = {
   destruction: ["soldat-premier-regiment", "eclaireur", "lance-roquettes", "mortier", "medecin", "ingenieur", "jeep", "tank-leger"]
 };
 var effectiveProfile2 = (def, kind, target, attacksUsed = 0, zoneCenter = true) => {
+  if (mortarImmune(def, cardById(target.cardId)))
+    return [0, 0, 0];
   const raw = damageProfile(def, kind, attacksUsed);
   const profile = [explosiveAmount2(def, raw[0], zoneCenter), explosiveAmount2(def, raw[1], zoneCenter), explosiveAmount2(def, raw[2], zoneCenter)];
   const explosive = def.explosive || kind === "grenade";
@@ -1739,6 +1782,8 @@ function aiBestAttack(room) {
       return 4 + d.produces * 1.2;
     if (d.id === "drone" || d.id === "eclaireur" || d.id === "helicoptere")
       return 14;
+    if (isForestShotRevealed(room, target))
+      return 16;
     if (d.id === "sniper" || d.id === "mortier" || d.id === "lance-roquettes")
       return 11;
     return 0;
@@ -1811,8 +1856,10 @@ function aiBestAttack(room) {
           continue;
         const explosive = def.explosive || kind === "grenade";
         if (!explosive) {
-          if (target)
-            consider({ unit, col: tc, row: tr, score: singleScore(def, kind, target, unit.attacksUsed ?? 0), fallbackOnly: false, kind });
+          if (target) {
+            const forestRisk = isSoldierDef(def) && isForestCell(room, unit.col, unit.row) && !isForestShotRevealed(room, unit) ? 5 + def.cost * 0.07 + (def.hp <= 2 ? 7 : 0) : 0;
+            consider({ unit, col: tc, row: tr, score: singleScore(def, kind, target, unit.attacksUsed ?? 0) - forestRisk, fallbackOnly: false, kind });
+          }
           continue;
         }
         const profile = damageProfile(def, kind, unit.attacksUsed ?? 0);
@@ -1827,7 +1874,11 @@ function aiBestAttack(room) {
         const ownScore = ownHits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0, u.col === tc && u.row === tr) * 1.25, 0);
         if (ownScore > foeScore && !baseHit)
           continue;
+        if (unit.cardId === "mortier" && hits.length > 0 && foeScore <= 0 && !baseHit)
+          continue;
         let score = foeScore - ownScore + (baseHit ? baseExpected * 17 + (targetBase >= 0 && targetBase !== ai ? 18 : 0) : 0);
+        if (isSoldierDef(def) && isForestCell(room, unit.col, unit.row) && !isForestShotRevealed(room, unit) && (hits.length > 0 || baseHit))
+          score -= 5 + def.cost * 0.07 + (def.hp <= 2 ? 7 : 0);
         if (kind === "grenade" && hits.length < 2 && !baseHit && !(target && isArmored(cardById(target.cardId))) && !(target && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0), target, profileWeights(def, kind, unit.attacksUsed ?? 0)) >= 0.5))
           score -= 30;
         const blindMortar = unit.cardId === "mortier" && hits.length === 0 && !baseHit;
@@ -1960,10 +2011,10 @@ function aiPlayStep(room) {
       const def = cardById(cardId);
       if (!def || def.cost > p.coins || def.kind === "soin")
         return;
-      if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
+      if (isDeployLocked(def, room.turnNumber))
         return;
       let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2, [1, 4, 1]) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 7 ? 6 : 2.5) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? def.id === "kamikaze" ? 4 : 6 : 0) + (def.abilityDamage2 ? expectedAmount2(def.abilityDamage2) * 3 : 0) - def.cost * 0.08;
-      if (def.kind === "vehicule" && room.turnNumber === vehicleUnlockRound(def))
+      if (deployUnlockRound(def) === room.turnNumber)
         score += 18;
       if (def.produces > 0 && combatAllies >= 2)
         score += def.produces * 1.4;
@@ -2400,7 +2451,7 @@ var RawActions = {
     }
   }),
   summon: defineAction({
-    description: "Invoque une carte de la main en payant son coût, sur la zone de déploiement du joueur.",
+    description: "Invoque une carte de la main en payant son coût, sur la zone de déploiement du joueur. Déblocages forcés serveur : Jeep/camion/tank léger et usine à partir du round 4, tank lourd/hélicoptère/drone à partir du round 7 (1 round = les 2 joueurs ont joué 1 tour).",
     request: z.object({ ...authArgs, handIndex: z.number().int().min(0).max(20), col: z.number().int(), row: z.number().int() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2472,7 +2523,7 @@ var RawActions = {
     }
   }),
   attack: defineAction({
-    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
+    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, mais aucun dégât à l'hélicoptère ni au drone en vol (centre et cases voisines) ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle ; tirer depuis une forêt vers une zone éclairée pour l'adversaire révèle le tireur pendant 1 tour (tour adverse), puis il se recache au début de son tour suivant s'il reste en forêt, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int(), attackKind: z.enum(["normale", "grenade", "soin"]).optional() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
