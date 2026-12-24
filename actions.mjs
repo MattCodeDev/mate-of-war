@@ -396,10 +396,10 @@ var CATALOG = [
     explosive: false,
     explosiveAbility: false,
     blastRadius: 0,
-    produces: 10,
+    produces: 5,
     art: "camion",
-    desc: "Économie mobile : peu de dégâts, mais +10 pièces à chacun de tes tours.",
-    ability: "Production : +10 pièces au début de chacun de tes tours tant qu'il est en jeu. Pas de bonus anti-blindé pour le camion : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +1."
+    desc: "Économie mobile : peu de dégâts, mais +5 pièces à chacun de tes tours.",
+    ability: "Production : +5 pièces au début de chacun de tes tours tant qu'il est en jeu. Pas de bonus anti-blindé pour le camion : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +1."
   },
   {
     id: "usine",
@@ -418,10 +418,10 @@ var CATALOG = [
     explosive: false,
     explosiveAbility: false,
     blastRadius: 0,
-    produces: 20,
+    produces: 10,
     art: "usine",
-    desc: "Grosse économie (+20 pièces/tour) mais immobile, sans arme et vulnérable.",
-    ability: "Production : +20 pièces au début de chacun de tes tours. Ne bouge pas, n'attaque pas. 1 seule par deck."
+    desc: "Économie (+10 pièces/tour) mais immobile, sans arme et vulnérable.",
+    ability: "Production : +10 pièces au début de chacun de tes tours. Ne bouge pas, n'attaque pas. 1 seule par deck."
   }
 ];
 var cardById = (id) => CATALOG.find((c) => c.id === id);
@@ -624,7 +624,7 @@ function normalizeTransport(room) {
   }
 }
 function newPlayer(name, tokenHash) {
-  return { name, tokenHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], discardPile: [], turnsStarted: 0, emptyTurns: 0 };
+  return { name, tokenHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], drawRefillUsed: false, turnsStarted: 0, emptyTurns: 0 };
 }
 async function hashToken(token) {
   const data = new TextEncoder().encode(token);
@@ -679,7 +679,7 @@ async function loadRoom(ctx, code) {
     room.nextFxId ??= 1;
     room.players.forEach((p, i) => {
       p.emptyTurns ??= 0;
-      p.discardPile ??= [];
+      p.drawRefillUsed ??= false;
       p.turnsStarted ??= room.phase === "lobby" ? 0 : i === 0 ? room.turnNumber : room.turn === 1 ? room.turnNumber : Math.max(0, room.turnNumber - 1);
     });
     for (const u of room.units) {
@@ -845,7 +845,7 @@ function viewFor(room, me) {
       hand: i === me ? p.hand : [],
       handCount: p.hand.length,
       drawCount: p.drawPile.length,
-      discardCount: p.discardPile?.length ?? 0,
+      drawRefillUsed: !!p.drawRefillUsed,
       nextIncome: i === me ? baseIncomeForRound(room.turnNumber + 1) + room.units.filter((u) => u.owner === i).reduce((sum, u) => sum + (cardById(u.cardId)?.produces ?? 0), 0) : null,
       emptyTurns: p.emptyTurns ?? 0
     })),
@@ -1005,7 +1005,7 @@ var viewSchema = z.object({
     hand: z.array(z.string()),
     handCount: z.number(),
     drawCount: z.number(),
-    discardCount: z.number(),
+    drawRefillUsed: z.boolean(),
     nextIncome: z.number().nullable(),
     emptyTurns: z.number()
   })),
@@ -1133,7 +1133,7 @@ function checkEnd(room) {
     }
     return;
   }
-  const exhausted = room.players.map((p, i) => p.hand.length === 0 && p.drawPile.length === 0 && (p.discardPile?.length ?? 0) === 0 && !room.units.some((u) => u.owner === i));
+  const exhausted = room.players.map((p, i) => p.hand.length === 0 && p.drawPile.length === 0 && !!p.drawRefillUsed && !room.units.some((u) => u.owner === i));
   if (exhausted[0] && exhausted[1]) {
     if (room.baseHp2[0] === room.baseHp2[1])
       return finish(-1, "Plus aucune carte des deux côtés, bases à égalité : match nul !");
@@ -1160,11 +1160,6 @@ function removeDead(room, hideFrom) {
     if (passengerDeaths.has(u.uid))
       continue;
     pushLog(room, `\uD83D\uDC80 ${cardById(u.cardId)?.name} de ${room.players[u.owner]?.name} est détruit.`, { actor: u.owner, col: u.col, row: u.row, hideFrom: u.owner === hideFrom ? undefined : hideFrom });
-  }
-  for (const u of dead) {
-    const owner = room.players[u.owner];
-    if (owner)
-      (owner.discardPile ??= []).push(u.cardId);
   }
   room.units = room.units.filter((u) => u.hp2 > 0);
   normalizeTransport(room);
@@ -1279,16 +1274,16 @@ function startTurn(room, playerIdx, firstTurn) {
     const production = room.units.filter((u) => u.owner === playerIdx).reduce((sum, u) => sum + (cardById(u.cardId)?.produces ?? 0), 0);
     const baseIncome = baseIncomeForRound(room.turnNumber);
     p.coins += baseIncome + production;
-    let reshuffled = 0;
-    if (p.drawPile.length === 0 && (p.discardPile?.length ?? 0) > 0) {
-      reshuffled = p.discardPile?.length ?? 0;
-      p.drawPile = shuffleInPlace([...p.discardPile ?? []]);
-      p.discardPile = [];
+    let refilled = 0;
+    if (room.mode === "destruction" && p.drawPile.length === 0 && !p.drawRefillUsed && p.deck.length > 0) {
+      p.drawRefillUsed = true;
+      p.drawPile = shuffleInPlace([...p.deck]);
+      refilled = p.drawPile.length;
     }
     const drawn = p.drawPile.pop();
     if (drawn)
       p.hand.push(drawn);
-    pushLog(room, `\uD83E\uDE99 ${p.name} reçoit ${baseIncome + production} pièces (revenu ${baseIncome}${production ? ` + production ${production} : ${producers.join(", ")}` : ""})` + `${reshuffled ? ` · ♻️ défausse remélangée dans la pioche (${reshuffled} carte${reshuffled > 1 ? "s" : ""})` : ""}` + `${drawn ? " · \uD83C\uDCCF pioche 1 carte" : " · \uD83C\uDCCF pioche vide"}.`, { actor: playerIdx, privateTo: playerIdx });
+    pushLog(room, `\uD83E\uDE99 ${p.name} reçoit ${baseIncome + production} pièces (revenu ${baseIncome}${production ? ` + production ${production} : ${producers.join(", ")}` : ""})` + `${refilled ? ` · \uD83C\uDFF0 pioche vide remplie une fois de plus (${refilled} cartes remélangées, c'est la seule recharge du mode Destruction)` : ""}` + `${drawn ? " · \uD83C\uDCCF pioche 1 carte" : " · \uD83C\uDCCF pioche vide"}.`, { actor: playerIdx, privateTo: playerIdx });
   }
 }
 function applyTurnTimeout(room) {
@@ -1485,7 +1480,6 @@ function performMedkit(room, idx, handIndex, col, row) {
   const healed2 = Math.min(2, maxHp2 - patient.hp2);
   p.coins -= def.cost;
   p.hand.splice(handIndex, 1);
-  (p.discardPile ??= []).push("medkit");
   patient.hp2 += healed2;
   pushLog(room, `\uD83E\uDE79 ${p.name} utilise un Medkit sur ${patientDef?.name} : +${hearts(healed2)} cœur(s) pour ${def.cost} pièces.`, { actor: idx, col, row });
   pushEvent(room, "info", `\uD83E\uDE79 Medkit ! ${patientDef?.name} +${hearts(healed2)} cœur(s)`, null, [col, row], idx, -healed2);
@@ -1656,12 +1650,12 @@ function startGameCore(room) {
     p.coins = 100;
     p.emptyTurns = 0;
     p.turnsStarted = 0;
-    p.discardPile = [];
+    p.drawRefillUsed = false;
     const pile = shuffleInPlace([...p.deck]);
     p.hand = pile.splice(0, 4);
     p.drawPile = pile;
   }
-  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. Pioche vide : la défausse est remélangée dedans.`);
+  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : "Pioche sans recharge : les cartes détruites ne reviennent pas."}`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
@@ -1714,7 +1708,7 @@ function aiBestAttack(room) {
     if (d.id === "medecin" || d.id === "ingenieur")
       return 18;
     if (d.produces > 0)
-      return 16;
+      return 4 + d.produces * 1.2;
     if (d.id === "drone" || d.id === "eclaireur")
       return 14;
     if (d.id === "sniper" || d.id === "mortier" || d.id === "lance-roquettes")
@@ -1933,7 +1927,7 @@ function aiPlayStep(room) {
       if (def.kind === "vehicule" && room.turnNumber === vehicleUnlockRound(def))
         score += 18;
       if (def.produces > 0 && combatAllies >= 2)
-        score += 14;
+        score += def.produces * 1.4;
       if (def.id === "medecin" && wounded)
         score += 20;
       if (def.id === "ingenieur" && allies.some((u) => cardById(u.cardId)?.kind === "vehicule" && u.hp2 < (cardById(u.cardId)?.hp ?? 1) * 2))
@@ -2434,7 +2428,7 @@ var Actions = {
     }
   }),
   endTurn: defineAction({
-    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche, défausse remélangée si la pioche est vide. En Match à mort, terminer avec 0 unité alors qu'un déploiement était possible compte 1 tour sans soldat (défaite à 2 tours consécutifs) ; sans carte déployable, pas de défaite.",
+    description: "Termine le tour (3 minutes max par tour, fin automatique à 0 côté serveur, IA comprise) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck remélangé), jamais en Match à mort. En Match à mort, terminer avec 0 unité alors qu'un déploiement était possible compte 1 tour sans soldat (défaite à 2 tours consécutifs) ; sans carte déployable, pas de défaite.",
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
@@ -2485,7 +2479,7 @@ var Actions = {
         p.ready = !!p.isAI;
         p.hand = [];
         p.drawPile = [];
-        p.discardPile = [];
+        p.drawRefillUsed = false;
         p.turnsStarted = 0;
         p.coins = 100;
         p.emptyTurns = 0;
