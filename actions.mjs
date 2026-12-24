@@ -1,4 +1,4 @@
-// actions-stubbed.ts
+// ../../tmp/actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -548,7 +548,10 @@ var MAPS = {
 };
 var BASE_HP2 = 24;
 var TURN_LIMIT_MS = 3 * 60 * 1000;
-var VEHICLE_UNLOCK_ROUND = 4;
+var SIMPLE_VEHICLE_UNLOCK_ROUND = 8;
+var HEAVY_VEHICLE_UNLOCK_ROUND = 12;
+var SIMPLE_VEHICLES = new Set(["jeep", "camion-ravitaillement", "tank-leger"]);
+var vehicleUnlockRound = (def) => SIMPLE_VEHICLES.has(def.id) ? SIMPLE_VEHICLE_UNLOCK_ROUND : HEAVY_VEHICLE_UNLOCK_ROUND;
 var key = (c, r) => `${c},${r}`;
 var mapOf = (room) => MAPS[room.mapSize ?? "moyen"];
 var inMap = (room, c, r) => {
@@ -1250,7 +1253,7 @@ function endTurnCore(room, idx) {
   const next = idx === 0 ? 1 : 0;
   if (next === 0) {
     room.turnNumber++;
-    pushLog(room, room.turnNumber === VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE99 Round ${room.turnNumber} : les véhicules sont débloqués, vous pouvez les déployer !` : `\uD83D\uDD04 Round ${room.turnNumber} !${room.turnNumber < VEHICLE_UNLOCK_ROUND ? ` Véhicules débloqués au round ${VEHICLE_UNLOCK_ROUND}.` : ""}`);
+    pushLog(room, room.turnNumber === SIMPLE_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE99 Round ${room.turnNumber} : véhicules simples débloqués (Jeep, camion, tank léger) ! Tank lourd, hélicoptère et drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber === HEAVY_VEHICLE_UNLOCK_ROUND ? `\uD83D\uDE81 Round ${room.turnNumber} : tank lourd, hélicoptère et drone débloqués ! Tous les véhicules sont disponibles.` : `\uD83D\uDD04 Round ${room.turnNumber} !${room.turnNumber < SIMPLE_VEHICLE_UNLOCK_ROUND ? ` Véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : room.turnNumber < HEAVY_VEHICLE_UNLOCK_ROUND ? ` Tank lourd, hélicoptère et drone débloqués au round ${HEAVY_VEHICLE_UNLOCK_ROUND}.` : ""}`);
   }
   pushLog(room, `\uD83D\uDD1A ${room.players[idx]?.name} termine son tour.`);
   pushFx(room, { actor: idx, type: "fin-tour", cardId: null, fromCol: null, fromRow: null, col: null, row: null, blastRadius: 0, hits: [] });
@@ -1276,8 +1279,8 @@ function performSummon(room, idx, handIndex, col, row) {
     throw new Error("Carte inconnue.");
   if (def.kind === "soin")
     throw new Error("Le Medkit ne se déploie pas : joue-le depuis ta main sur un soldat allié blessé.");
-  if (def.kind === "vehicule" && room.turnNumber < VEHICLE_UNLOCK_ROUND)
-    throw new Error(`\uD83D\uDE99 Véhicules verrouillés : déploiement possible à partir du round ${VEHICLE_UNLOCK_ROUND} (round actuel : ${room.turnNumber}). 1 round = les 2 joueurs ont joué 1 tour.`);
+  if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
+    throw new Error(`\uD83D\uDE99 ${def.name} verrouillé : déploiement possible à partir du round ${vehicleUnlockRound(def)} (round actuel : ${room.turnNumber}). Jeep/camion/tank léger au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. 1 round = les 2 joueurs ont joué 1 tour.`);
   if (p.coins < def.cost)
     throw new Error(`Pas assez de pièces : il faut ${def.cost}, tu as ${p.coins}.`);
   if (!spawnCells(room, idx).some(([c, r]) => c === col && r === row))
@@ -1571,7 +1574,7 @@ function startGameCore(room) {
     p.hand = pile.splice(0, 4);
     p.drawPile = pile;
   }
-  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! Chaque joueur débute avec 100 pièces. Round 1 : les véhicules se débloquent au round ${VEHICLE_UNLOCK_ROUND} (1 round = les 2 joueurs ont joué 1 tour).`);
+  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! Chaque joueur débute avec 100 pièces. Round 1 : véhicules simples (Jeep, camion, tank léger) au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND} (1 round = les 2 joueurs ont joué 1 tour).`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
@@ -1821,7 +1824,7 @@ function aiPlayStep(room) {
       const def = cardById(cardId);
       if (!def || def.cost > p.coins || def.kind === "soin")
         return;
-      if (def.kind === "vehicule" && room.turnNumber < VEHICLE_UNLOCK_ROUND)
+      if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
         return;
       let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 8 ? 7 : 3) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? 10 : 0);
       const hasSpotter = allies.some((u) => (cardById(u.cardId)?.vision ?? 0) >= 4);
