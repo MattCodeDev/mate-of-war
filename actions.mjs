@@ -1,4 +1,4 @@
-// ../../../../tmp/actions-stubbed.ts
+// ../../tmp/actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -58,7 +58,7 @@ var CATALOG = [
     range: 5,
     vision: 1,
     cost: 85,
-    damage2: [3, 4, 6],
+    damage2: [2, 4, 5],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: null,
@@ -68,7 +68,7 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "sniper",
-    desc: "Très gros dégâts de très loin, mais presque aveugle : il lui faut un éclaireur.",
+    desc: "Gros dégâts de très loin, mais presque aveugle : il lui faut un éclaireur.",
     ability: "Tir embusqué \uD83C\uDFAF5, éclairage \uD83D\uDD261 : ne peut tirer que sur une cible révélée par un allié, un éclaireur ou ta base."
   },
   {
@@ -79,7 +79,7 @@ var CATALOG = [
     move: 1,
     range: 3,
     vision: 2,
-    cost: 80,
+    cost: 70,
     damage2: [1, 2, 4],
     abilityDamage2: null,
     secondDamage2: null,
@@ -101,7 +101,7 @@ var CATALOG = [
     move: 2,
     range: 2,
     vision: 2,
-    cost: 115,
+    cost: 110,
     damage2: [2, 3, 4],
     abilityDamage2: null,
     secondDamage2: [0, 1, 1],
@@ -125,7 +125,7 @@ var CATALOG = [
     vision: 2,
     cost: 65,
     damage2: [1, 1, 3],
-    abilityDamage2: [2, 3, 5],
+    abilityDamage2: [2, 3, 4],
     secondDamage2: null,
     heal2: null,
     maxCopies: 2,
@@ -135,7 +135,7 @@ var CATALOG = [
     produces: 0,
     art: "grenadier",
     desc: "Tir normal faible, mais sa grenade fait de gros dégâts en zone.",
-    ability: "Capacité Grenade ★ (au choix, recharge 3 tours) : 1 / 1,5 / 2,5 cœurs en zone, +1 cœur contre les véhicules blindés. Entre deux grenades, tir normal faible — et le blindage l'arrête presque toujours."
+    ability: "Capacité Grenade ★ (au choix, recharge 3 tours) : 1 / 1,5 / 2 cœurs en zone, +1 cœur contre les véhicules blindés. Entre deux grenades, tir normal faible — et le blindage l'arrête presque toujours."
   },
   {
     id: "medecin",
@@ -167,7 +167,7 @@ var CATALOG = [
     move: 2,
     range: 2,
     vision: 2,
-    cost: 60,
+    cost: 55,
     damage2: [0, 1, 2],
     abilityDamage2: null,
     secondDamage2: null,
@@ -211,8 +211,8 @@ var CATALOG = [
     move: 1,
     range: 3,
     vision: 2,
-    cost: 85,
-    damage2: [2, 3, 5],
+    cost: 80,
+    damage2: [2, 2, 4],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: null,
@@ -222,8 +222,8 @@ var CATALOG = [
     blastRadius: 1,
     produces: 0,
     art: "roquette",
-    desc: "Grosse explosion en zone à chaque tir, mais très fragile.",
-    ability: "Carte explosive : l'attaque explose en zone (étoile) et peut endommager les bases. \uD83D\uDCA5 Anti-blindé : +1 cœur contre les véhicules. Attention au tir ami !"
+    desc: "Explosion en zone à chaque tir : centre fort, bords plus faibles, très fragile.",
+    ability: "Carte explosive : l'attaque explose en zone (étoile) et peut endommager les bases. \uD83C\uDFAF Case visée : dégâts pleins (1 / 1 / 2 cœurs) ; cases voisines : −½ cœur. \uD83D\uDCA5 Anti-blindé : +½ cœur contre les véhicules blindés. Attention au tir ami !"
   },
   {
     id: "kamikaze",
@@ -233,8 +233,8 @@ var CATALOG = [
     move: 3,
     range: 1,
     vision: 2,
-    cost: 45,
-    damage2: [3, 4, 6],
+    cost: 55,
+    damage2: [3, 4, 5],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: null,
@@ -255,8 +255,8 @@ var CATALOG = [
     move: 1,
     range: 5,
     vision: 2,
-    cost: 90,
-    damage2: [2, 3, 4],
+    cost: 85,
+    damage2: [1, 2, 3],
     abilityDamage2: null,
     secondDamage2: null,
     heal2: null,
@@ -267,7 +267,7 @@ var CATALOG = [
     produces: 0,
     art: "mortier",
     desc: "Artillerie \uD83C\uDFAF5, éclairage \uD83D\uDD262 : tire sur n'importe quelle case à portée, même vide ou dans le brouillard, sans éclaireur.",
-    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +1 cœur contre les véhicules."
+    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur), cases voisines −½ cœur (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les véhicules blindés."
   },
   {
     id: "jeep",
@@ -277,7 +277,7 @@ var CATALOG = [
     move: 4,
     range: 1,
     vision: 3,
-    cost: 60,
+    cost: 70,
     damage2: [1, 2, 3],
     abilityDamage2: null,
     secondDamage2: null,
@@ -289,7 +289,7 @@ var CATALOG = [
     produces: 0,
     art: "jeep",
     desc: "Reconnaissance rapide \uD83D\uDD263, tir de près \uD83C\uDFAF1 — et transport : elle embarque 1 soldat allié et le dépose plus loin.",
-    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). ⚠️ 1 seule fois par tour et par joueur : monter OU descendre, pas les deux le même tour. Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
+    ability: "\uD83D\uDE99 Transport : 1 soldat allié sur une case voisine peut monter dedans (puis descendre sur une case libre voisine). ⚠️ 1 seule fois par tour et par joueur : monter OU descendre, pas les deux le même tour. Le passager est caché et protégé, mais il ne peut pas agir — et si la Jeep est détruite avec lui dedans, il meurt aussi ! \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage. Pas de bonus anti-blindé pour la Jeep : dégâts normaux contre les véhicules blindés."
   },
   {
     id: "tank-leger",
@@ -299,7 +299,7 @@ var CATALOG = [
     move: 2,
     range: 2,
     vision: 2,
-    cost: 105,
+    cost: 100,
     damage2: [2, 3, 4],
     abilityDamage2: null,
     secondDamage2: null,
@@ -311,7 +311,7 @@ var CATALOG = [
     produces: 0,
     art: "tank",
     desc: "Blindé, mobile et bon canon : un vrai char, cher mais fiable.",
-    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les véhicules blindés (bonus réservé aux tanks). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage."
+    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les véhicules blindés (bonus réservé aux tanks). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage."
   },
   {
     id: "tank-lourd",
@@ -333,7 +333,7 @@ var CATALOG = [
     produces: 0,
     art: "tank-lourd",
     desc: "Énorme vie et canon \uD83C\uDFAF3, mais optique faible \uD83D\uDD262, très lent et très cher.",
-    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les véhicules blindés (bonus réservé aux tanks). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+1 cœur) percent le blindage."
+    ability: "\uD83D\uDE99 Canon anti-blindé : +½ cœur contre les véhicules blindés (bonus réservé aux tanks). \uD83D\uDEE1️ Blindage : infanterie −1 cœur (\uD83C\uDFB26 : ½ cœur minimum) ; seuls les tanks (+½ cœur) et les explosions ★ (+½ artillerie, +1 grenade/kamikaze) percent le blindage."
   },
   {
     id: "helicoptere",
@@ -343,7 +343,7 @@ var CATALOG = [
     move: 4,
     range: 2,
     vision: 4,
-    cost: 110,
+    cost: 100,
     damage2: [1, 3, 4],
     abilityDamage2: null,
     secondDamage2: null,
@@ -355,7 +355,7 @@ var CATALOG = [
     produces: 0,
     art: "helico",
     desc: "Reconnaissance aérienne \uD83D\uDD264, tir \uD83C\uDFAF2 : survole les obstacles, mais fragile et cher.",
-    ability: "Vol : peut traverser les obstacles pendant son déplacement. Révèle les cibles pour le sniper. Pas de bonus anti-blindé pour l'hélicoptère : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +1."
+    ability: "Vol : peut traverser les obstacles pendant son déplacement. Révèle les cibles pour le sniper. Pas de bonus anti-blindé pour l'hélicoptère : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +½ artillerie / +1 grenade-kamikaze."
   },
   {
     id: "drone",
@@ -365,7 +365,7 @@ var CATALOG = [
     move: 4,
     range: 0,
     vision: 5,
-    cost: 50,
+    cost: 45,
     damage2: [0, 0, 0],
     abilityDamage2: null,
     secondDamage2: null,
@@ -399,7 +399,7 @@ var CATALOG = [
     produces: 5,
     art: "camion",
     desc: "Économie mobile : peu de dégâts, mais +5 pièces à chacun de tes tours.",
-    ability: "Production : +5 pièces au début de chacun de tes tours tant qu'il est en jeu. Pas de bonus anti-blindé pour le camion : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +1."
+    ability: "Production : +5 pièces au début de chacun de tes tours tant qu'il est en jeu. Pas de bonus anti-blindé pour le camion : dégâts normaux contre les véhicules blindés. \uD83D\uDEE1️ Blindage : infanterie −1 cœur, tanks +½, explosions ★ +½ artillerie / +1 grenade-kamikaze."
   },
   {
     id: "usine",
@@ -651,11 +651,13 @@ var maxAttacks = (def) => def?.secondDamage2 ? 2 : 1;
 var coveredDamage2 = (room, col, row, dmg2) => dmg2 <= 0 ? 0 : isCover(room, col, row) ? Math.max(1, dmg2 - 1) : dmg2;
 var isArmored = (def) => !!def && def.kind === "vehicule" && def.id !== "drone";
 var hasAntiArmorBonus = (def) => !!def && (def.id === "tank-leger" || def.id === "tank-lourd");
+var hasSplashFalloff = (def) => !!def && (def.id === "lance-roquettes" || def.id === "mortier");
+var explosiveAmount2 = (def, dmg2, isCenter) => hasSplashFalloff(def) && !isCenter ? Math.max(0, dmg2 - 1) : dmg2;
 function armorDamage2(attacker, target, dmg2, explosive, dice) {
   if (!isArmored(target) || dmg2 <= 0)
     return { dmg2, armor: null };
   if (explosive)
-    return { dmg2: dmg2 + 2, armor: "explosion" };
+    return { dmg2: dmg2 + (hasSplashFalloff(attacker) ? 1 : 2), armor: "explosion" };
   if (hasAntiArmorBonus(attacker))
     return { dmg2: dmg2 + 1, armor: "anti-blindé" };
   if (attacker.kind === "vehicule")
@@ -1201,20 +1203,23 @@ function explode(room, attacker, target, dmg2) {
           pushLog(room, `\uD83C\uDFB2 ${room.players[victim.owner]?.name} lance un ${dodge} : pas d'esquive pour son Soldat de premier régiment.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner });
         }
       }
-      const armored = def ? armorDamage2(def, cardById(victim.cardId), dmg2, true, 0) : { dmg2, armor: null };
+      const isCenter = c === target[0] && r === target[1];
+      const zoneDmg2 = explosiveAmount2(def, dmg2, isCenter);
+      const armored = def ? armorDamage2(def, cardById(victim.cardId), zoneDmg2, true, 0) : { dmg2: zoneDmg2, armor: null };
       const taken2 = coveredDamage2(room, victim.col, victim.row, armored.dmg2);
       victim.hp2 -= taken2;
       hits.push({ col: victim.col, row: victim.row, dmg2: taken2, died: victim.hp2 <= 0, cardId: victim.cardId, owner: victim.owner, armor: armored.armor });
       const passengerHit = passengerDeathHit(room, victim);
       if (passengerHit)
         hits.push(passengerHit);
-      pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} cœur(s) dans l'explosion${armored.armor ? " (\uD83D\uDCA5 anti-blindé : +1 cœur)" : ""}${taken2 < armored.dmg2 ? " (couvert : -½ cœur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner });
+      pushLog(room, `\uD83D\uDCA5 ${cardById(victim.cardId)?.name} de ${room.players[victim.owner]?.name} perd ${hearts(taken2)} cœur(s) dans l'explosion${zoneDmg2 < dmg2 ? " (bord de zone : -½ cœur)" : ""}${armored.armor ? ` (\uD83D\uDCA5 anti-blindé : +${hasSplashFalloff(def) ? "½" : "1"} cœur)` : ""}${taken2 < armored.dmg2 ? " (couvert : -½ cœur)" : ""}.`, { actor: victim.owner, col: victim.col, row: victim.row, hideFrom: victim.owner === attacker.owner ? undefined : attacker.owner });
     }
     const b = baseAt(room, c, r);
     if (b >= 0) {
-      room.baseHp2[b] = Math.max(0, (room.baseHp2[b] ?? 0) - dmg2);
-      hits.push({ col: c, row: r, dmg2, died: false, cardId: "base", owner: b, armor: null });
-      pushLog(room, `\uD83D\uDCA5 La base de ${room.players[b]?.name} perd ${hearts(dmg2)} cœur(s) (reste ${hearts(room.baseHp2[b] ?? 0)}).`);
+      const baseDmg2 = explosiveAmount2(def, dmg2, c === target[0] && r === target[1]);
+      room.baseHp2[b] = Math.max(0, (room.baseHp2[b] ?? 0) - baseDmg2);
+      hits.push({ col: c, row: r, dmg2: baseDmg2, died: false, cardId: "base", owner: b, armor: null });
+      pushLog(room, `\uD83D\uDCA5 La base de ${room.players[b]?.name} perd ${hearts(baseDmg2)} cœur(s)${baseDmg2 < dmg2 ? " (bord de zone : -½ cœur)" : ""} (reste ${hearts(room.baseHp2[b] ?? 0)}).`);
     }
   }
   if (attacker.cardId === "kamikaze") {
@@ -1582,7 +1587,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
   if (isGrenade)
     unit.grenadeCooldown = 3;
   if (isExplosive) {
-    pushLog(room, isGrenade ? `\uD83D\uDCA3 ${room.players[idx]?.name} utilise la capacité Grenade de son Grenadier : dé ${dice} → ${hearts(dmg2)} cœur(s) de dégâts en zone étoile ! Recharge : 3 tours.` : `\uD83C\uDFB2 ${room.players[idx]?.name} lance le dé pour ${def.name} : ${dice} → ${hearts(dmg2)} cœur(s) de dégâts en zone étoile !${isMortar ? " \uD83D\uDCA3 Tir indirect sur la case visée, sans éclairage." : ""}`, { actor: idx, col, row });
+    pushLog(room, isGrenade ? `\uD83D\uDCA3 ${room.players[idx]?.name} utilise la capacité Grenade de son Grenadier : dé ${dice} → ${hearts(dmg2)} cœur(s) de dégâts en zone étoile ! Recharge : 3 tours.` : `\uD83C\uDFB2 ${room.players[idx]?.name} lance le dé pour ${def.name} : ${dice} → ${hearts(dmg2)} cœur(s) au centre de la zone étoile${hasSplashFalloff(def) ? " (voisins : -½ cœur)" : ""} !${isMortar ? " \uD83D\uDCA3 Tir indirect sur la case visée, sans éclairage." : ""}`, { actor: idx, col, row });
     const hits = explode(room, unit, [col, row], dmg2);
     pushEvent(room, "explosion", isGrenade ? `\uD83D\uDCA3 Grenade ! Dé : ${dice}` : `\uD83D\uDCA5 ${def.name} explose ! Dé : ${dice}`, dice, [col, row], idx, dmg2);
     pushFx(room, {
@@ -1650,11 +1655,12 @@ function startGameCore(room) {
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
 var AI_DECKS = {
-  mort: ["soldat-premier-regiment", "eclaireur", "sniper", "mitrailleur", "medecin", "jeep", "camion-ravitaillement", "drone"],
-  destruction: ["grenadier", "lance-roquettes", "mortier", "eclaireur", "ingenieur", "jeep", "tank-leger", "helicoptere"]
+  mort: ["soldat-premier-regiment", "eclaireur", "sniper", "mitrailleur", "medecin", "grenadier", "jeep", "camion-ravitaillement"],
+  destruction: ["soldat-premier-regiment", "eclaireur", "lance-roquettes", "mortier", "medecin", "ingenieur", "jeep", "tank-leger"]
 };
-var effectiveProfile2 = (def, kind, target, attacksUsed = 0) => {
-  const profile = damageProfile(def, kind, attacksUsed);
+var effectiveProfile2 = (def, kind, target, attacksUsed = 0, zoneCenter = true) => {
+  const raw = damageProfile(def, kind, attacksUsed);
+  const profile = [explosiveAmount2(def, raw[0], zoneCenter), explosiveAmount2(def, raw[1], zoneCenter), explosiveAmount2(def, raw[2], zoneCenter)];
   const explosive = def.explosive || kind === "grenade";
   const targetDef = cardById(target.cardId);
   return [
@@ -1705,8 +1711,8 @@ function aiBestAttack(room) {
       return 11;
     return 0;
   };
-  const singleScore = (def, kind, target, attacksUsed = 0) => {
-    const profile = effectiveProfile2(def, kind, target, attacksUsed);
+  const singleScore = (def, kind, target, attacksUsed = 0, zoneCenter = true) => {
+    const profile = effectiveProfile2(def, kind, target, attacksUsed, zoneCenter);
     const expected = Math.min(expectedAmount2(profile), target.hp2);
     const kill = killChance(room, profile, target);
     return expected * (7 + targetValue(target) / 14) + kill * (34 + targetValue(target) * 0.45) + kill * roleBonus(target) + expected * roleBonus(target) / 10;
@@ -1778,12 +1784,14 @@ function aiBestAttack(room) {
         const zone = room.units.filter((u) => !isEmbarked(u) && (u.owner === ai || aiVisible.has(key(u.col, u.row))) && hexDist([u.col, u.row], [tc, tr]) <= def.blastRadius);
         const hits = zone.filter((u) => u.owner !== ai);
         const ownHits = zone.filter((u) => u.owner === ai && u.uid !== unit.uid);
-        const baseHit = room.mode === "destruction" && mapOf(room).bases.some(([bc, br], bi) => bi !== ai && hexDist([bc, br], [tc, tr]) <= def.blastRadius);
-        const foeScore = hits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0), 0);
-        const ownScore = ownHits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0) * 1.25, 0);
+        const foeBaseCell = room.mode === "destruction" ? mapOf(room).bases.find(([bc, br], bi) => bi !== ai && hexDist([bc, br], [tc, tr]) <= def.blastRadius) : undefined;
+        const baseHit = !!foeBaseCell;
+        const baseExpected = foeBaseCell ? expectedAmount2([explosiveAmount2(def, profile[0], foeBaseCell[0] === tc && foeBaseCell[1] === tr), explosiveAmount2(def, profile[1], foeBaseCell[0] === tc && foeBaseCell[1] === tr), explosiveAmount2(def, profile[2], foeBaseCell[0] === tc && foeBaseCell[1] === tr)]) : 0;
+        const foeScore = hits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0, u.col === tc && u.row === tr), 0);
+        const ownScore = ownHits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0, u.col === tc && u.row === tr) * 1.25, 0);
         if (ownScore > foeScore && !baseHit)
           continue;
-        let score = foeScore - ownScore + (baseHit ? expected * 17 + (targetBase >= 0 && targetBase !== ai ? 18 : 0) : 0);
+        let score = foeScore - ownScore + (baseHit ? baseExpected * 17 + (targetBase >= 0 && targetBase !== ai ? 18 : 0) : 0);
         if (kind === "grenade" && hits.length < 2 && !baseHit && !(target && isArmored(cardById(target.cardId))) && !(target && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0), target) >= 0.5))
           score -= 30;
         const blindMortar = unit.cardId === "mortier" && hits.length === 0 && !baseHit;
@@ -1913,7 +1921,7 @@ function aiPlayStep(room) {
         return;
       if (def.kind === "vehicule" && room.turnNumber < vehicleUnlockRound(def))
         return;
-      let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 7 ? 6 : 2.5) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? 10 : 0);
+      let score = def.hp * 4 + expectedAmount2(def.damage2) * 9 + (def.secondDamage2 ? expectedAmount2(def.secondDamage2) * 9 + 6 : 0) + def.move * 2 + def.range * 3 + def.vision * 2.5 + def.produces * (room.turnNumber < 7 ? 6 : 2.5) + (def.heal2 ? expectedAmount2(def.heal2) * 8 : 0) + (def.explosive ? def.id === "kamikaze" ? 4 : 6 : 0) + (def.abilityDamage2 ? expectedAmount2(def.abilityDamage2) * 3 : 0) - def.cost * 0.08;
       if (def.kind === "vehicule" && room.turnNumber === vehicleUnlockRound(def))
         score += 18;
       if (def.produces > 0 && combatAllies >= 2)
@@ -2406,7 +2414,7 @@ var Actions = {
     }
   }),
   attack: defineAction({
-    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet faible, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile, mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, Grenade du Grenadier en recharge 3 tours, soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage véhicule : infanterie -1 cœur, tank +½ (Jeep/hélicoptère/camion : dégâts normaux sans bonus), explosion +1 (drone sans blindage).",
+    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet faible, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, Grenade du Grenadier en recharge 3 tours, soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage véhicule : infanterie -1 cœur, tank +½ (Jeep/hélicoptère/camion : dégâts normaux sans bonus), explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int(), attackKind: z.enum(["normale", "grenade", "soin"]).optional() }),
     response: z.object({ view: viewSchema }),
     async handler(ctx, args) {
