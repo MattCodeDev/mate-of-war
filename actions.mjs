@@ -2,8 +2,35 @@
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
-var eq = (col, val) => ({ col, val });
-var schema = { rooms: { code: "code" } };
+var col = (table, column) => ({ __col: true, table, column });
+var eq = (column, val) => ({ __eq: true, col: column, val });
+var and = (...conds) => ({ __and: true, conds });
+var desc = (expr) => ({ __desc: true, expr });
+var sql = (strings, ...values) => ({ __sql: true, strings: [...strings], values });
+var schema = {
+  rooms: { __table: "rooms", code: col("rooms", "code"), state: col("rooms", "state"), updatedAt: col("rooms", "updatedAt") },
+  leaderboardPlayers: {
+    __table: "leaderboardPlayers",
+    deviceHash: col("leaderboardPlayers", "deviceHash"),
+    name: col("leaderboardPlayers", "name"),
+    soloW: col("leaderboardPlayers", "soloW"),
+    soloL: col("leaderboardPlayers", "soloL"),
+    soloD: col("leaderboardPlayers", "soloD"),
+    multiW: col("leaderboardPlayers", "multiW"),
+    multiL: col("leaderboardPlayers", "multiL"),
+    multiD: col("leaderboardPlayers", "multiD"),
+    streak: col("leaderboardPlayers", "streak"),
+    bestStreak: col("leaderboardPlayers", "bestStreak"),
+    createdAt: col("leaderboardPlayers", "createdAt"),
+    updatedAt: col("leaderboardPlayers", "updatedAt")
+  },
+  leaderboardGames: {
+    __table: "leaderboardGames",
+    gameKey: col("leaderboardGames", "gameKey"),
+    deviceHash: col("leaderboardGames", "deviceHash"),
+    recordedAt: col("leaderboardGames", "recordedAt")
+  }
+};
 var CATALOG = [
   {
     id: "soldat-premier-regiment",
@@ -905,13 +932,123 @@ function normalizeTransport(room) {
     }
   }
 }
-function newPlayer(name, tokenHash) {
-  return { name, tokenHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], drawRefillUsed: false, turnsStarted: 0, emptyTurns: 0 };
+function newPlayer(name, tokenHash, deviceHash = null) {
+  return { name, tokenHash, deviceHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], drawRefillUsed: false, turnsStarted: 0, emptyTurns: 0 };
 }
 async function hashToken(token) {
   const data = new TextEncoder().encode(token);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+var deviceIdArg = z.string().trim().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/).optional();
+async function hashDeviceId(deviceId) {
+  if (!deviceId)
+    return null;
+  return hashToken(`mate-of-war-device:${deviceId}`);
+}
+var leaderboardPoints = (r) => (r.soloW + r.multiW) * 3 + r.soloD + r.multiD;
+var leaderboardGames = (r) => r.soloW + r.soloL + r.soloD + r.multiW + r.multiL + r.multiD;
+var leaderboardWins = (r) => r.soloW + r.multiW;
+function leaderboardEntry(r, rank, myHash) {
+  const games = leaderboardGames(r);
+  return {
+    rank,
+    name: r.name,
+    isMe: !!myHash && r.deviceHash === myHash,
+    points: leaderboardPoints(r),
+    games,
+    wins: leaderboardWins(r),
+    rate: games > 0 ? Math.round(leaderboardWins(r) / games * 100) : 0,
+    soloW: r.soloW,
+    soloL: r.soloL,
+    soloD: r.soloD,
+    multiW: r.multiW,
+    multiL: r.multiL,
+    multiD: r.multiD,
+    streak: r.streak,
+    bestStreak: r.bestStreak
+  };
+}
+var leaderboardEntrySchema = z.object({
+  rank: z.number(),
+  name: z.string(),
+  isMe: z.boolean(),
+  points: z.number(),
+  games: z.number(),
+  wins: z.number(),
+  rate: z.number(),
+  soloW: z.number(),
+  soloL: z.number(),
+  soloD: z.number(),
+  multiW: z.number(),
+  multiL: z.number(),
+  multiD: z.number(),
+  streak: z.number(),
+  bestStreak: z.number()
+});
+var leaderboardSchema = z.object({
+  entries: z.array(leaderboardEntrySchema),
+  me: leaderboardEntrySchema.nullable(),
+  totalPlayers: z.number()
+});
+async function ensureLeaderboardPlayer(ctx, deviceHash, rawName) {
+  const name = rawName.trim().slice(0, 20) || "Joueur";
+  const db = ctx.db();
+  const now = Date.now();
+  await db.insert(schema.leaderboardPlayers).values({ deviceHash, name, createdAt: now, updatedAt: now }).onConflictDoNothing();
+  await db.update(schema.leaderboardPlayers).set({ name, updatedAt: now }).where(eq(schema.leaderboardPlayers.deviceHash, deviceHash));
+}
+async function leaderboardPayload(ctx, myHash) {
+  const db = ctx.db();
+  const p = schema.leaderboardPlayers;
+  const points = sql`(${p.soloW} + ${p.multiW}) * 3 + ${p.soloD} + ${p.multiD}`;
+  const wins = sql`${p.soloW} + ${p.multiW}`;
+  const games = sql`${p.soloW} + ${p.soloL} + ${p.soloD} + ${p.multiW} + ${p.multiL} + ${p.multiD}`;
+  const ranked = await db.select().from(p).where(sql`${games} > 0`).orderBy(desc(points), desc(wins), desc(games), p.updatedAt);
+  const entries = ranked.slice(0, 50).map((r, i) => leaderboardEntry(r, i + 1, myHash));
+  let me = null;
+  if (myHash) {
+    const idx = ranked.findIndex((r) => r.deviceHash === myHash);
+    const row = idx >= 0 ? ranked[idx] : undefined;
+    if (row)
+      me = leaderboardEntry(row, idx + 1, myHash);
+    else {
+      const mine = await db.select().from(p).where(eq(p.deviceHash, myHash)).limit(1);
+      if (mine[0])
+        me = leaderboardEntry(mine[0], 0, myHash);
+    }
+  }
+  return { entries, me, totalPlayers: ranked.length };
+}
+async function recordFinishedRoom(ctx, room) {
+  if (room.phase !== "fini" || room.winner === null || !(room.gameNumber && room.gameNumber > 0))
+    return;
+  const db = ctx.db();
+  for (const [idx, player] of room.players.entries()) {
+    if (player.isAI || !player.deviceHash)
+      continue;
+    const now = Date.now();
+    await db.insert(schema.leaderboardPlayers).values({ deviceHash: player.deviceHash, name: player.name, createdAt: now, updatedAt: now }).onConflictDoNothing();
+    const solo = !!room.solo;
+    const win = room.winner === idx;
+    const draw = room.winner === -1;
+    const gameKey = `${room.code}:${room.gameNumber}:${idx}`;
+    const p = schema.leaderboardPlayers;
+    await db.batch([
+      db.update(p).set({
+        soloW: sql`${p.soloW} + ${solo && win ? 1 : 0}`,
+        soloL: sql`${p.soloL} + ${solo && !win && !draw ? 1 : 0}`,
+        soloD: sql`${p.soloD} + ${solo && draw ? 1 : 0}`,
+        multiW: sql`${p.multiW} + ${!solo && win ? 1 : 0}`,
+        multiL: sql`${p.multiL} + ${!solo && !win && !draw ? 1 : 0}`,
+        multiD: sql`${p.multiD} + ${!solo && draw ? 1 : 0}`,
+        streak: win ? sql`${p.streak} + 1` : 0,
+        bestStreak: win ? sql`MAX(${p.bestStreak}, ${p.streak} + 1)` : sql`${p.bestStreak}`,
+        updatedAt: now
+      }).where(and(eq(p.deviceHash, player.deviceHash), sql`NOT EXISTS (SELECT 1 FROM leaderboard_games WHERE game_key = ${gameKey})`)),
+      db.insert(schema.leaderboardGames).values({ gameKey, deviceHash: player.deviceHash, recordedAt: now }).onConflictDoNothing()
+    ]);
+  }
 }
 function randomToken() {
   const bytes = new Uint8Array(24);
@@ -1017,6 +1154,11 @@ async function saveRoom(ctx, room, notify = true) {
   }
   if (notify)
     ctx.invalidateQueries();
+  if (room.phase === "fini") {
+    try {
+      await recordFinishedRoom(ctx, room);
+    } catch {}
+  }
 }
 var SOLO_PAUSE_GAP_MS = 6000;
 function soloPauseAt(room, at, log = true) {
@@ -2769,20 +2911,23 @@ function aiPlayStep(room) {
 }
 var RawActions = {
   createRoom: defineAction({
-    description: "Crée un salon privé Mate of War et renvoie son code de 6 lettres et le jeton secret de l'hôte.",
-    request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional() }),
+    description: "Crée un salon privé Mate of War et renvoie son code de 6 lettres et le jeton secret de l'hôte. L'identifiant d'appareil (sans compte) sert au classement global : seul son hash est gardé.",
+    request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional(), deviceId: deviceIdArg }),
     response: z.object({ code: z.string(), token: z.string(), view: viewSchema }),
     async handler(ctx, args) {
       let code = randomCode();
       for (let i = 0;i < 10 && await loadRoom(ctx, code); i++)
         code = randomCode();
       const token = randomToken();
+      const deviceHash = await hashDeviceId(args.deviceId);
+      if (deviceHash)
+        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
       const room = {
         code,
         mapSize: args.mapSize ?? "moyen",
         mode: "mort",
         phase: "lobby",
-        players: [newPlayer(args.name, await hashToken(token))],
+        players: [newPlayer(args.name, await hashToken(token), deviceHash)],
         turn: 0,
         turnNumber: 1,
         units: [],
@@ -2800,14 +2945,17 @@ var RawActions = {
     }
   }),
   createSoloRoom: defineAction({
-    description: "Crée une partie solo contre l'IA : le joueur compose son deck dans le lobby, l'IA a son propre deck valide et joue côté serveur.",
-    request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional() }),
+    description: "Crée une partie solo contre l'IA : le joueur compose son deck dans le lobby, l'IA a son propre deck valide et joue côté serveur. L'identifiant d'appareil (sans compte) sert au classement global : seul son hash est gardé.",
+    request: z.object({ name: z.string().trim().min(1).max(20), mapSize: z.enum(["petit", "moyen", "grand", "bataille"]).optional(), deviceId: deviceIdArg }),
     response: z.object({ code: z.string(), token: z.string(), view: viewSchema }),
     async handler(ctx, args) {
       let code = randomCode();
       for (let i = 0;i < 10 && await loadRoom(ctx, code); i++)
         code = randomCode();
       const token = randomToken();
+      const deviceHash = await hashDeviceId(args.deviceId);
+      if (deviceHash)
+        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
       const ai = {
         ...newPlayer("IA", await hashToken(randomToken())),
         isAI: true,
@@ -2820,7 +2968,7 @@ var RawActions = {
         mapSize: args.mapSize ?? "moyen",
         mode: "mort",
         phase: "lobby",
-        players: [newPlayer(args.name, await hashToken(token)), ai],
+        players: [newPlayer(args.name, await hashToken(token), deviceHash), ai],
         turn: 0,
         turnNumber: 1,
         units: [],
@@ -2838,8 +2986,8 @@ var RawActions = {
     }
   }),
   joinRoom: defineAction({
-    description: "Rejoint un salon Mate of War avec son code de 6 lettres (2 joueurs maximum).",
-    request: z.object({ code: z.string().trim().length(6), name: z.string().trim().min(1).max(20) }),
+    description: "Rejoint un salon Mate of War avec son code de 6 lettres (2 joueurs maximum). L'identifiant d'appareil (sans compte) sert au classement global : seul son hash est gardé.",
+    request: z.object({ code: z.string().trim().length(6), name: z.string().trim().min(1).max(20), deviceId: deviceIdArg }),
     response: z.object({ code: z.string(), token: z.string(), view: viewSchema }),
     async handler(ctx, args) {
       const room = await loadRoom(ctx, args.code.toUpperCase());
@@ -2850,7 +2998,10 @@ var RawActions = {
       if (room.phase !== "lobby")
         throw new Error("La partie a déjà commencé dans ce salon.");
       const token = randomToken();
-      room.players.push(newPlayer(args.name, await hashToken(token)));
+      const deviceHash = await hashDeviceId(args.deviceId);
+      if (deviceHash)
+        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
+      room.players.push(newPlayer(args.name, await hashToken(token), deviceHash));
       pushLog(room, `\uD83D\uDC4B ${args.name} a rejoint le salon.`);
       await saveRoom(ctx, room);
       return { code: room.code, token, view: viewFor(room, 1) };
@@ -2863,6 +3014,38 @@ var RawActions = {
     async handler(ctx, args) {
       const { room, idx } = await authPlayer(ctx, args.code, args.token);
       return { view: viewFor(room, idx) };
+    }
+  }),
+  getLeaderboard: defineAction({
+    description: "Classement global de tous les joueurs, sans compte : top 50 par points (victoire 3, égalité 1), ma place et mes stats. L'identifiant d'appareil local (jamais l'IP, seul son hash est gardé) retrouve ma ligne ; le pseudo envoyé la renomme sans créer de nouvelle ligne.",
+    request: z.object({ deviceId: deviceIdArg, name: z.string().trim().max(20).optional() }),
+    response: z.object({ leaderboard: leaderboardSchema }),
+    async handler(ctx, args) {
+      const deviceHash = await hashDeviceId(args.deviceId);
+      if (deviceHash && args.name)
+        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
+      return { leaderboard: await leaderboardPayload(ctx, deviceHash) };
+    }
+  }),
+  syncLeaderboard: defineAction({
+    description: "Lie ce joueur du salon à son identifiant d'appareil pour le classement global (salons créés avant le classement global, reprise sur un autre appareil), renomme sa ligne au pseudo actuel et enregistre le résultat si la partie est terminée — une seule fois par partie et par place, jamais en double.",
+    request: z.object({ ...authArgs, deviceId: z.string().trim().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/), name: z.string().trim().max(20).optional() }),
+    response: z.object({ leaderboard: leaderboardSchema }),
+    async handler(ctx, args) {
+      const { room, idx } = await authPlayer(ctx, args.code, args.token);
+      const deviceHash = await hashDeviceId(args.deviceId);
+      if (!deviceHash)
+        throw new Error("Identifiant d'appareil invalide.");
+      const player = room.players[idx];
+      if (!player)
+        throw new Error("Joueur introuvable.");
+      await ensureLeaderboardPlayer(ctx, deviceHash, args.name || player.name);
+      if (player.deviceHash !== deviceHash) {
+        player.deviceHash = deviceHash;
+        await saveRoom(ctx, room, false);
+      }
+      await recordFinishedRoom(ctx, room);
+      return { leaderboard: await leaderboardPayload(ctx, deviceHash) };
     }
   }),
   setSoloPaused: defineAction({

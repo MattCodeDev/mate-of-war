@@ -1,7 +1,16 @@
 // Mate of War — portage exact de la version Muse.
 // Client compilé Muse servi tel quel depuis public/ ; logique de jeu portée
 // telle quelle depuis server/src/actions.ts (actions.mjs). Seul le transport
-// change : POST /actions {action,args} -> {data} | {error}, salons en mémoire.
+// change : POST /actions {action,args} -> {data} | {error}.
+// Base de données : salons en mémoire (comme avant) ; classement global
+// (leaderboardPlayers + leaderboardGames) persisté sur disque en JSON,
+// écriture atomique à chaque mutation, relu au démarrage. Chemin du fichier :
+// variable d'environnement MATE_OF_WAR_DATA_FILE, sinon
+// .mate-of-war-data.json à côté de server.js. Sur un hébergeur au disque
+// éphémère (Render gratuit), le classement survit aux redémarrages du
+// processus tant que le disque de l'instance vit, mais pas à un
+// redéploiement qui repart d'un disque vierge ; brancher un disque
+// persistant et pointer MATE_OF_WAR_DATA_FILE dessus pour du durable.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,24 +19,172 @@ import { Actions } from "./actions.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const pub = path.join(root, "public");
-const rooms = new Map(); // code -> {code,state,updatedAt}
+const dataFile = process.env.MATE_OF_WAR_DATA_FILE || path.join(root, ".mate-of-war-data.json");
+
+/* ------------------------------------------------------------------ */
+/* Mini couche base de données compatible avec les descripteurs       */
+/* eq/and/desc/sql produits par actions.mjs (voir le stub en tête).    */
+/* Tables : rooms (mémoire), leaderboardPlayers et leaderboardGames   */
+/* (persistées). Clés primaires : code / deviceHash / gameKey.        */
+/* ------------------------------------------------------------------ */
+const PRIMARY_KEY = { rooms: "code", leaderboardPlayers: "deviceHash", leaderboardGames: "gameKey" };
+const DEFAULTS = {
+  leaderboardPlayers: { soloW: 0, soloL: 0, soloD: 0, multiW: 0, multiL: 0, multiD: 0, streak: 0, bestStreak: 0 },
+};
+const tables = { rooms: new Map(), leaderboardPlayers: new Map(), leaderboardGames: new Map() };
+
+function loadPersisted() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+    for (const name of ["leaderboardPlayers", "leaderboardGames"]) {
+      const rows = Array.isArray(raw?.[name]) ? raw[name] : [];
+      for (const row of rows) {
+        const key = row?.[PRIMARY_KEY[name]];
+        if (typeof key === "string") tables[name].set(key, row);
+      }
+    }
+    console.log(`Classement chargé : ${tables.leaderboardPlayers.size} joueur(s), ${tables.leaderboardGames.size} partie(s) comptée(s).`);
+  } catch (e) {
+    if (e.code !== "ENOENT") console.warn("Classement illisible, départ à zéro :", e.message);
+  }
+}
+let persistWarned = false;
+function persist() {
+  try {
+    const payload = JSON.stringify({
+      leaderboardPlayers: [...tables.leaderboardPlayers.values()],
+      leaderboardGames: [...tables.leaderboardGames.values()],
+    });
+    const tmp = dataFile + ".tmp";
+    fs.writeFileSync(tmp, payload);
+    fs.renameSync(tmp, dataFile); // remplacement atomique
+  } catch (e) {
+    if (!persistWarned) { persistWarned = true; console.warn("Persistance du classement impossible (disque en lecture seule ?) :", e.message); }
+  }
+}
+loadPersisted();
+
+/** Évalue une expression sql`` arithmétique sur une ligne : colonnes,
+ *  nombres, + - * / parenthèses, MAX(a,b), comparaisons > <. */
+function evalSql(expr, row) {
+  let out = "";
+  expr.strings.forEach((part, i) => {
+    out += part;
+    if (i < expr.values.length) {
+      const v = expr.values[i];
+      if (v && v.__col) out += `(${Number(row?.[v.column] ?? 0)})`;
+      else if (v && v.__sql) out += `(${evalSql(v, row)})`;
+      else if (typeof v === "number") out += `(${v})`;
+      else throw new Error("Valeur sql non gérée par le portage exact.");
+    }
+  });
+  const js = out.replace(/\bMAX\s*\(/g, "Math.max(");
+  if (!/^[0-9+\-*/().,<>=\sA-Za-z]*$/.test(js) || /\b(?!Math|max\b)[A-Za-z]/.test(js.replace(/Math\.max/g, "")))
+    throw new Error("Expression sql refusée par le portage exact : " + out);
+  return Function(`"use strict"; return (${js});`)();
+}
+function matchWhere(cond, row) {
+  if (!cond) return true;
+  if (cond.__eq) return row[cond.col.column] === cond.val;
+  if (cond.__and) return cond.conds.every((c) => matchWhere(c, row));
+  if (cond.__sql) {
+    const text = cond.strings.join("?");
+    if (/NOT EXISTS/i.test(text)) return !tables.leaderboardGames.has(cond.values[cond.values.length - 1]);
+    return !!evalSql(cond, row);
+  }
+  throw new Error("Condition non gérée par le portage exact.");
+}
+const orderValue = (expr, row) =>
+  expr && expr.__col ? row[expr.column] : expr && expr.__sql ? evalSql(expr, row) : expr;
+
+/** Requête paresseuse et "thenable" : rien ne s'exécute avant l'await
+ *  (indispensable pour db.batch : la mise à jour conditionnelle doit
+ *  partir avant l'insertion anti-doublon, dans le même lot). */
+class Query {
+  constructor(run) { this.run = run; this.done = false; this.result = undefined; }
+  exec() { if (!this.done) { this.done = true; this.result = this.run(); } return this.result; }
+  then(onOk, onErr) { return Promise.resolve().then(() => this.exec()).then(onOk, onErr); }
+}
+
+function makeDb() {
+  return {
+    select() {
+      let table = null, cond = null, orders = [], limitN = null;
+      const q = new Query(() => {
+        let rows = [...tables[table.__table].values()].filter((r) => matchWhere(cond, r));
+        if (orders.length) rows.sort((a, b) => {
+          for (const o of orders) {
+            const isDesc = !!(o && o.__desc);
+            const va = orderValue(isDesc ? o.expr : o, a);
+            const vb = orderValue(isDesc ? o.expr : o, b);
+            if (va !== vb) return (va < vb ? -1 : 1) * (isDesc ? -1 : 1);
+          }
+          return 0;
+        });
+        if (limitN !== null) rows = rows.slice(0, limitN);
+        return rows.map((r) => ({ ...r }));
+      });
+      q.from = (t) => { table = t; return q; };
+      q.where = (c) => { cond = c; return q; };
+      q.orderBy = (...o) => { orders = o; return q; };
+      q.limit = (n) => { limitN = n; return q; };
+      return q;
+    },
+    insert(table) {
+      let values = null, conflictNothing = false;
+      const q = new Query(() => {
+        const name = table.__table;
+        const row = { ...(DEFAULTS[name] ?? {}), ...values };
+        const key = row[PRIMARY_KEY[name]];
+        if (tables[name].has(key)) {
+          if (conflictNothing) return;
+          throw new Error(`Clé déjà présente dans ${name}.`);
+        }
+        tables[name].set(key, row);
+        if (name !== "rooms") persist();
+      });
+      q.values = (v) => { values = v; return q; };
+      q.onConflictDoNothing = () => { conflictNothing = true; return q; };
+      return q;
+    },
+    update(table) {
+      let set = null, cond = null;
+      const q = new Query(() => {
+        const name = table.__table;
+        let changed = false;
+        for (const row of tables[name].values()) {
+          if (!matchWhere(cond, row)) continue;
+          const next = {};
+          for (const [k, v] of Object.entries(set))
+            next[k] = v && v.__sql ? evalSql(v, row) : v; // évalué sur l'ancienne ligne
+          Object.assign(row, next);
+          changed = true;
+        }
+        if (changed && name !== "rooms") persist();
+      });
+      q.set = (v) => { set = v; return q; };
+      q.where = (c) => { cond = c; return q; };
+      return q;
+    },
+    delete(table) {
+      let cond = null;
+      const q = new Query(() => {
+        const name = table.__table;
+        for (const [key, row] of [...tables[name].entries()])
+          if (matchWhere(cond, row)) tables[name].delete(key);
+        if (name !== "rooms") persist();
+      });
+      q.where = (c) => { cond = c; return q; };
+      return q;
+    },
+    // Lot transactionnel du classement : exécution synchrone, dans l'ordre,
+    // donc atomique vis-à-vis des autres requêtes du processus.
+    async batch(queries) { for (const q of queries) q.exec(); },
+  };
+}
 
 // Contexte compatible avec actions.ts (ctx.db + ctx.invalidateQueries)
-const ctx = {
-  invalidateQueries() {},
-  db() {
-    return {
-      select: () => ({ from: () => ({ where: (cond) => ({ limit: async () => {
-        const row = rooms.get(cond.val); return row ? [row] : [];
-      } }) }) }),
-      insert: () => ({ values: async (v) => { rooms.set(v.code, v); } }),
-      update: () => ({ set: (v) => ({ where: async (cond) => {
-        const row = rooms.get(cond.val); if (row) Object.assign(row, v);
-      } }) }),
-      delete: () => ({ where: async (cond) => { rooms.delete(cond.val); } }),
-    };
-  },
-};
+const ctx = { invalidateQueries() {}, db: () => makeDb() };
 
 const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8",
   ".css":"text/css; charset=utf-8", ".png":"image/png", ".webp":"image/webp",
