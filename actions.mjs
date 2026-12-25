@@ -251,8 +251,8 @@ var CATALOG = [
     blastRadius: 0,
     produces: 0,
     art: "officier",
-    desc: "Éclairage \uD83D\uDD263 et ordre de tir : il booste un soldat allié proche avant son attaque.",
-    ability: "⭐ Capacité Ordre de tir (recharge 2 tours) : un soldat allié à \uD83C\uDFAF2 qui n'a pas encore attaqué gagne +½ cœur de dégâts sur ses attaques de ce tour (tir direct et grenade). Au choix : attaquer lui-même ou booster un allié. 1 seul officier par deck."
+    desc: "Éclairage \uD83D\uDD263 et ordre de tir : il booste un soldat ou un véhicule armé allié proche avant son attaque.",
+    ability: "⭐ Capacité Ordre de tir (recharge 2 tours) : un soldat ou un véhicule armé allié à \uD83C\uDFAF2 qui n'a pas encore attaqué gagne +½ cœur de dégâts sur ses attaques de ce tour (tir direct et grenade). Au choix : attaquer lui-même ou booster un allié. 1 seul officier par deck."
   },
   {
     id: "medkit",
@@ -897,6 +897,7 @@ var effectiveRange = (room, def, kind) => {
   return base === 0 ? 0 : Math.max(1, base - 1);
 };
 var isSoldierDef = (def) => !!def && (def.kind === "troupe" || def.kind === "explosif");
+var canReceiveOfficerBoost = (def) => !!def && def.range > 0 && (isSoldierDef(def) || def.kind === "vehicule");
 var jeepTransportTurnKey = (room, idx) => `${room.turnNumber}-${idx}`;
 var jeepTransportUsedThisTurn = (room, idx) => {
   const turnKey = jeepTransportTurnKey(room, idx);
@@ -2247,14 +2248,14 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       throw new Error(`Ordre de tir en recharge : encore ${unit.abilityCooldown} tour(s). Attaque normale en attendant.`);
     const target = unitAt(room, col, row);
     if (!target || target.owner !== idx || target.uid === unit.uid)
-      throw new Error("⭐ Booste un soldat allié à \uD83C\uDFAF2 (pas l'Officier lui-même).");
+      throw new Error("⭐ Booste un soldat ou un véhicule armé allié à \uD83C\uDFAF2 (pas l'Officier lui-même).");
     const targetDef = cardById(target.cardId);
-    if (targetDef?.kind !== "troupe" && targetDef?.kind !== "explosif")
-      throw new Error("⭐ L'ordre de tir booste les soldats, pas les véhicules ni les bâtiments.");
+    if (!canReceiveOfficerBoost(targetDef))
+      throw new Error("⭐ L'ordre de tir booste les soldats et les véhicules armés, pas le drone sans arme ni les bâtiments.");
     if (target.attacked)
-      throw new Error("⭐ Ce soldat a déjà attaqué ce tour : booste-le avant son attaque.");
+      throw new Error("⭐ Cette unité a déjà attaqué ce tour : booste-la avant son attaque.");
     if (isBoosted(room, target))
-      throw new Error("⭐ Ce soldat est déjà boosté ce tour.");
+      throw new Error("⭐ Cette unité est déjà boostée ce tour.");
     target.boostedUntilSeq = turnSeq(room);
     unit.attacked = true;
     unit.attacksUsed = maxAttacks(def);
@@ -2504,7 +2505,7 @@ function aiBestAttack(room) {
       const foesBoost = visibleFoesFor(room, ai, aiVisibleBoost);
       for (const ally of room.units.filter((u) => u.owner === ai && u.uid !== unit.uid && !isEmbarked(u) && !u.attacked && !isBoosted(room, u))) {
         const allyDef = cardById(ally.cardId);
-        if (!allyDef || allyDef.kind !== "troupe" && allyDef.kind !== "explosif")
+        if (!canReceiveOfficerBoost(allyDef))
           continue;
         if (hexDist([unit.col, unit.row], [ally.col, ally.row]) > def.range)
           continue;
@@ -3299,7 +3300,7 @@ var RawActions = {
     }
   }),
   attack: defineAction({
-    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, mais aucun dégât à l'hélicoptère ni au drone en vol (centre et cases voisines) ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle ; tirer depuis une forêt ne révèle le tireur pendant 1 tour (tour adverse) que si sa propre case est éclairée pour l'adversaire (case sombre : il reste caché même en tirant vers une zone éclairée), puis il se recache au début de son tour suivant s'il reste en forêt, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
+    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, mais aucun dégât à l'hélicoptère ni au drone en vol (centre et cases voisines) ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle ; tirer depuis une forêt ne révèle le tireur pendant 1 tour (tour adverse) que si sa propre case est éclairée pour l'adversaire (case sombre : il reste caché même en tirant vers une zone éclairée), puis il se recache au début de son tour suivant s'il reste en forêt, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), ordre de tir de l'Officier +½ cœur ce tour à un soldat ou véhicule armé allié à \uD83C\uDFAF2 qui n'a pas attaqué (recharge 2 tours), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
     privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int(), attackKind: z.enum(["normale", "grenade", "soin", "mine", "boost"]).optional() }),
     response: z.object({ view: viewSchema }),
