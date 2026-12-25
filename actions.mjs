@@ -164,7 +164,7 @@ var CATALOG = [
     produces: 0,
     art: "grenadier",
     desc: "Déplacement \uD83D\uDC632, tir normal \uD83C\uDFAF3 (½ / 1 / 1,5 cœur au dé), et sa grenade \uD83C\uDFAF2 fait de gros dégâts en zone.",
-    ability: "Capacité Grenade ★ \uD83C\uDFAF2 (au choix, recharge 3 tours) : 1 / 1,5 / 2 cœurs en zone, +1 cœur contre les blindés. La grenade se lance à 2 cases max ; entre deux grenades, tir normal \uD83C\uDFAF3 : dés 1-2 = ½ cœur, dés 3-5 = 1 cœur, dé 6 = 1,5 cœur."
+    ability: "Capacité Grenade ★ \uD83C\uDFAF2 (au choix, recharge 3 tours) : 1 / 1,5 / 2 cœurs en zone, +1 cœur contre les blindés, +½ cœur contre les bases. Elle vise une case à 2 cases max, même vide ou cachée dans le brouillard/en forêt (attention au tir ami) ; entre deux grenades, tir normal \uD83C\uDFAF3 : dés 1-2 = ½ cœur, dés 3-5 = 1 cœur, dé 6 = 1,5 cœur."
   },
   {
     id: "medecin",
@@ -340,7 +340,7 @@ var CATALOG = [
     produces: 0,
     art: "mortier",
     desc: "Artillerie \uD83C\uDFAF5, éclairage \uD83D\uDD261 : tire sur n'importe quelle case à portée, même vide ou dans le brouillard, sans éclaireur. Aucun dégât à l'hélicoptère ni au drone, en vol.",
-    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur), cases voisines −½ cœur (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les blindés au sol. ✈️ Hélicoptère et drone en vol : aucun dégât du mortier, ni au centre ni sur les cases voisines."
+    ability: "\uD83D\uDCA3 Tir indirect : vise une case à \uD83C\uDFAF5, même non éclairée ou vide — pas besoin d'éclaireur. L'obus explose en zone ★ et peut endommager les bases (8 cœurs, +½ cœur d'explosif contre elles) : \uD83C\uDFAF case visée dégâts pleins (½ / 1 / 1,5 cœur, +½ sur la base), cases voisines −½ cœur (la base voisine prend donc quand même des dégâts) (attention au tir ami ; dans le brouillard, tu ne sauras pas ce que tu as touché). \uD83D\uDCA5 Anti-blindé : +½ cœur contre les blindés au sol. ✈️ Hélicoptère et drone en vol : aucun dégât du mortier, ni au centre ni sur les cases voisines."
   },
   {
     id: "jeep",
@@ -817,7 +817,8 @@ function generateRandomMap(size) {
   }
   return { map: base, orientation: "verticale", bridges: base.elements.filter((e) => e.type === "pont").length };
 }
-var BASE_HP2 = 24;
+var BASE_HP2 = 16;
+var BASE_EXPLOSIVE_BONUS2 = 1;
 var SIMPLE_VEHICLE_UNLOCK_ROUND = 4;
 var FACTORY_UNLOCK_ROUND = 4;
 var HEAVY_VEHICLE_UNLOCK_ROUND = 7;
@@ -1172,6 +1173,7 @@ async function loadRoom(ctx, code) {
       u.abilityCooldown ??= 0;
       u.boostedUntilSeq ??= null;
     }
+    room.baseHp2 = [Math.min(room.baseHp2[0] ?? BASE_HP2, BASE_HP2), Math.min(room.baseHp2[1] ?? BASE_HP2, BASE_HP2)];
     room.mines ??= [];
     room.nextMineId ??= 1;
     room.weatherKind ??= "clair";
@@ -1830,10 +1832,10 @@ function explode(room, attacker, target, dmg2) {
     }
     const b = baseAt(room, c, r);
     if (b >= 0) {
-      const baseDmg2 = explosiveAmount2(def, dmg2, c === target[0] && r === target[1]);
+      const baseDmg2 = explosiveAmount2(def, dmg2, c === target[0] && r === target[1]) + BASE_EXPLOSIVE_BONUS2;
       room.baseHp2[b] = Math.max(0, (room.baseHp2[b] ?? 0) - baseDmg2);
       hits.push({ col: c, row: r, dmg2: baseDmg2, died: false, cardId: "base", owner: b, armor: null });
-      pushLog(room, `\uD83D\uDCA5 La base de ${room.players[b]?.name} perd ${hearts(baseDmg2)} cœur(s)${baseDmg2 < dmg2 ? " (bord de zone : -½ cœur)" : ""} (reste ${hearts(room.baseHp2[b] ?? 0)}).`);
+      pushLog(room, `\uD83D\uDCA5 La base de ${room.players[b]?.name} perd ${hearts(baseDmg2)} cœur(s)${c === target[0] && r === target[1] ? "" : " (bord de zone)"} (explosif ★ contre base : +½ cœur ; reste ${hearts(room.baseHp2[b] ?? 0)}/${hearts(BASE_HP2)}).`);
     }
   }
   if (attacker.cardId === "kamikaze") {
@@ -1899,6 +1901,28 @@ function drawWeather(room) {
   pushLog(room, `\uD83C\uDCCF Carte terrain : ${WEATHER_INFO[kind].label} pour les rounds ${room.turnNumber} à ${room.weatherUntilRound} ! ${WEATHER_INFO[kind].desc}`);
   pushEvent(room, "info", `\uD83C\uDCCF Carte terrain : ${WEATHER_INFO[kind].label} !`, null, null, null);
 }
+function destructionRefillPool(room, playerIdx) {
+  const p = room.players[playerIdx];
+  if (!p)
+    return [];
+  const unavailable = new Map;
+  const mark = (id) => unavailable.set(id, (unavailable.get(id) ?? 0) + 1);
+  for (const id of p.hand)
+    mark(id);
+  for (const u of room.units)
+    if (u.owner === playerIdx)
+      mark(u.cardId);
+  const pool = [];
+  for (const id of p.deck) {
+    const left = unavailable.get(id) ?? 0;
+    if (left > 0)
+      unavailable.set(id, left - 1);
+    else
+      pool.push(id);
+  }
+  const nothingLeft = p.hand.length === 0 && !room.units.some((u) => u.owner === playerIdx);
+  return pool.length >= Math.min(4, p.deck.length) || nothingLeft ? pool : [];
+}
 function startTurn(room, playerIdx, firstTurn) {
   const p = room.players[playerIdx];
   if (!p)
@@ -1939,14 +1963,17 @@ function startTurn(room, playerIdx, firstTurn) {
     p.coins += baseIncome + production;
     let refilled = 0;
     if (room.mode === "destruction" && p.drawPile.length === 0 && !p.drawRefillUsed && p.deck.length > 0) {
-      p.drawRefillUsed = true;
-      p.drawPile = shuffleInPlace([...p.deck]);
-      refilled = p.drawPile.length;
+      const pool = destructionRefillPool(room, playerIdx);
+      if (pool.length > 0) {
+        p.drawRefillUsed = true;
+        p.drawPile = shuffleInPlace(pool);
+        refilled = p.drawPile.length;
+      }
     }
     const drawn = p.drawPile.pop();
     if (drawn)
       p.hand.push(drawn);
-    pushLog(room, `\uD83E\uDE99 ${p.name} reçoit ${baseIncome + production} pièces (revenu ${baseIncome}${production ? ` + production ${production} : ${producers.join(", ")}` : ""})` + `${refilled ? ` · \uD83C\uDFF0 pioche vide remplie une fois de plus (${refilled} cartes remélangées, c'est la seule recharge du mode Destruction)` : ""}` + `${drawn ? " · \uD83C\uDCCF pioche 1 carte" : " · \uD83C\uDCCF pioche vide"}.`, { actor: playerIdx, privateTo: playerIdx });
+    pushLog(room, `\uD83E\uDE99 ${p.name} reçoit ${baseIncome + production} pièces (revenu ${baseIncome}${production ? ` + production ${production} : ${producers.join(", ")}` : ""})` + `${refilled ? ` · \uD83C\uDFF0 recharge Destruction : ${refilled} cartes perdues remélangées dans la pioche (aucun doublon de ta main ou du plateau, c'est la seule recharge)` : ""}` + `${drawn ? " · \uD83C\uDCCF pioche 1 carte" : " · \uD83C\uDCCF pioche vide"}.`, { actor: playerIdx, privateTo: playerIdx });
   }
 }
 function endTurnCore(room, idx) {
@@ -2277,7 +2304,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
   }
   const isMortar = unit.cardId === "mortier";
   const aimedUnit = unitAt(room, col, row);
-  if (!isMortar && !(aimedUnit !== undefined && isForestShotRevealed(room, aimedUnit)) && (!visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row) || aimedUnit !== undefined && isForestHiddenFrom(room, aimedUnit, idx)))
+  if (!isMortar && !isGrenade && !(aimedUnit !== undefined && isForestShotRevealed(room, aimedUnit)) && (!visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row) || aimedUnit !== undefined && isForestHiddenFrom(room, aimedUnit, idx)))
     throw new Error("\uD83C\uDF2B️ Cible non révélée : avance un éclaireur ou un allié pour l'éclairer avant de tirer. \uD83C\uDF32 Une troupe dans une forêt reste cachée sauf si un drone, un hélicoptère ou un éclaireur l'éclaire, ou si une de tes unités est collée à elle. Seul le mortier tire dans le brouillard.");
   const isExplosive = def.explosive || isGrenade;
   const targetUnit = unitAt(room, col, row);
@@ -2289,6 +2316,12 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
       const ownBaseCell = mapOf(room).bases[idx];
       if (ownBaseCell && ownBaseCell[0] === col && ownBaseCell[1] === row)
         throw new Error("Tu ne peux pas viser ta propre base avec le mortier.");
+    } else if (isGrenade) {
+      if (targetUnit && targetUnit.owner === idx)
+        throw new Error("Tu ne peux pas lancer ta grenade sur ta propre unité (la zone ★ peut quand même blesser tes alliés voisins : attention au tir ami !).");
+      const ownBaseCell = mapOf(room).bases[idx];
+      if (room.mode === "destruction" && ownBaseCell && ownBaseCell[0] === col && ownBaseCell[1] === row)
+        throw new Error("Tu ne peux pas lancer ta grenade sur ta propre base.");
     } else {
       if (!targetUnit && targetBase < 0 && room.mode === "destruction")
         throw new Error("Vise une unité ou une base : l'explosion part de la case visée.");
@@ -2397,14 +2430,14 @@ function startGameCore(room) {
     p.drawPile = pile;
   }
   pushLog(room, `\uD83D\uDDFA️ Nouvelle map aléatoire équilibrée : ${ORIENTATION_LABEL[generated.orientation]}, ${generated.bridges} pont${generated.bridges > 1 ? "s" : ""} traversable${generated.bridges > 1 ? "s" : ""}, terrain symétrique des deux côtés.`);
-  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) et usine au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Pioche vide : elle se remplira une seule fois de plus (tes 8 cartes remélangées), puis plus rien." : `\uD83D\uDC80 ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé = défaite. Pioche sans recharge : les cartes détruites ne reviennent pas.`}`);
+  pushLog(room, `⚔️ La partie commence en mode ${room.mode === "mort" ? "Match à mort" : "Destruction militaire"} ! 100 pièces au départ, revenu ${baseIncomeForRound(2)} pièces dès le 2e tour de chacun (+5 tous les 2 rounds, plafond 45, production en plus). Véhicules simples (Jeep, camion, tank léger) et usine au round ${SIMPLE_VEHICLE_UNLOCK_ROUND}, tank lourd/hélicoptère/drone au round ${HEAVY_VEHICLE_UNLOCK_ROUND}. ${room.mode === "destruction" ? "\uD83C\uDFF0 Bases à 8 cœurs, explosifs ★ +½ cœur contre les bases (éclaboussure comprise). Pioche vide : recharge unique avec tes cartes perdues seulement, aucun doublon." : `\uD83D\uDC80 ${DEATHMATCH_EMPTY_TURN_LIMIT} tours de suite sans aucun soldat déployé = défaite. Pioche sans recharge : les cartes détruites ne reviennent pas.`}`);
   pushLog(room, `\uD83C\uDCCF Carte terrain : ☀️ temps clair rounds 1-2, puis pluie, nuit ou brouillard tirée toutes les 3 rounds.`);
   startTurn(room, 0, true);
   pushEvent(room, "info", `Au tour de ${room.players[0]?.name} !`, null, null, 0);
 }
 var AI_DECKS = {
   mort: ["soldat-premier-regiment", "eclaireur", "sniper", "medecin", "grenadier", "officier", "jeep", "camion-ravitaillement"],
-  destruction: ["soldat-premier-regiment", "eclaireur", "lance-roquettes", "mortier", "ingenieur", "poseur-mines", "jeep", "tank-leger"]
+  destruction: ["soldat-premier-regiment", "eclaireur", "lance-roquettes", "mortier", "grenadier", "ingenieur", "jeep", "tank-leger"]
 };
 var effectiveProfile2 = (def, kind, target, attacksUsed = 0, zoneCenter = true, boosted = false) => {
   if (mortarImmune(def, cardById(target.cardId)))
@@ -2525,7 +2558,7 @@ function aiBestAttack(room) {
     }
     if (unit.cardId === "poseur-mines" && (unit.abilityCooldown ?? 0) === 0 && (room.players[ai]?.coins ?? 0) >= MINE_COST) {
       const objective = mapOf(room).bases[0] ?? [0, Math.floor(mapOf(room).rows / 2)];
-      const cells = neighbors(room, unit.col, unit.row).filter(([c, r]) => !cellBlocked(room, c, r) && !(room.mines ?? []).some((m) => m.col === c && m.row === r)).sort((a, b) => hexDist(a, objective) - hexDist(b, objective));
+      const cells = neighbors(room, unit.col, unit.row).filter(([c, r]) => !cellBlocked(room, c, r) && !(room.mines ?? []).some((m) => m.owner === ai && m.col === c && m.row === r)).sort((a, b) => hexDist(a, objective) - hexDist(b, objective));
       const cell = cells[0];
       if (cell) {
         consider({
@@ -2563,6 +2596,23 @@ function aiBestAttack(room) {
         if (foeBase && hexDist([unit.col, unit.row], foeBase) <= attackRange(room, def, grenadeReady ? "grenade" : "normale"))
           targets.push(foeBase);
       }
+      if (grenadeReady) {
+        const extra = [];
+        for (const [tc, tr] of targets)
+          for (const [nc, nr] of neighbors(room, tc, tr)) {
+            if (hexDist([unit.col, unit.row], [nc, nr]) > attackRange(room, def, "grenade"))
+              continue;
+            const occ = unitAt(room, nc, nr);
+            if (occ && occ.owner === ai)
+              continue;
+            const ownBase = mapOf(room).bases[ai];
+            if (ownBase && ownBase[0] === nc && ownBase[1] === nr)
+              continue;
+            if (!targets.some(([c, r]) => c === nc && r === nr) && !extra.some(([c, r]) => c === nc && r === nr))
+              extra.push([nc, nr]);
+          }
+        targets.push(...extra);
+      }
     }
     for (const [tc, tr] of targets) {
       const target = unitAt(room, tc, tr);
@@ -2586,14 +2636,21 @@ function aiBestAttack(room) {
         const ownHits = zone.filter((u) => u.owner === ai && u.uid !== unit.uid);
         const foeBaseCell = room.mode === "destruction" ? mapOf(room).bases.find(([bc, br], bi) => bi !== ai && hexDist([bc, br], [tc, tr]) <= def.blastRadius) : undefined;
         const baseHit = !!foeBaseCell;
-        const baseExpected = foeBaseCell ? expectedAmount2([explosiveAmount2(def, profile[0], foeBaseCell[0] === tc && foeBaseCell[1] === tr), explosiveAmount2(def, profile[1], foeBaseCell[0] === tc && foeBaseCell[1] === tr), explosiveAmount2(def, profile[2], foeBaseCell[0] === tc && foeBaseCell[1] === tr)]) : 0;
+        const boostedNow = isBoosted(room, unit);
+        const baseProfile = [0, 1, 2].map((i) => {
+          const raw = profile[i];
+          const boostedRaw = boostedNow && raw > 0 ? raw + 1 : raw;
+          return explosiveAmount2(def, boostedRaw, !!foeBaseCell && foeBaseCell[0] === tc && foeBaseCell[1] === tr) + BASE_EXPLOSIVE_BONUS2;
+        });
+        const baseExpected = foeBaseCell ? expectedAmount2(baseProfile) : 0;
         const foeScore = hits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0, u.col === tc && u.row === tr, isBoosted(room, unit)), 0);
         const ownScore = ownHits.reduce((sum, u) => sum + singleScore(def, kind, u, unit.attacksUsed ?? 0, u.col === tc && u.row === tr, isBoosted(room, unit)) * 1.25, 0);
         if (ownScore > foeScore && !baseHit)
           continue;
         if (unit.cardId === "mortier" && hits.length > 0 && foeScore <= 0 && !baseHit)
           continue;
-        let score = foeScore - ownScore + (baseHit ? baseExpected * 17 + (targetBase >= 0 && targetBase !== ai ? 18 : 0) : 0);
+        const foeBaseHp2 = room.baseHp2[0] ?? BASE_HP2;
+        let score = foeScore - ownScore + (baseHit ? baseExpected * 21 + (targetBase >= 0 && targetBase !== ai ? 18 : 0) + Math.max(0, BASE_HP2 - foeBaseHp2) * 1.6 + (baseProfile[2] >= foeBaseHp2 ? 55 : 0) : 0);
         if (isSoldierDef(def) && isForestCell(room, unit.col, unit.row) && !isForestShotRevealed(room, unit) && playerVisible.has(key(unit.col, unit.row)))
           score -= 5 + def.cost * 0.07 + (def.hp <= 2 ? 7 : 0);
         if (kind === "grenade" && hits.length < 2 && !baseHit && !(target && isArmored(cardById(target.cardId))) && !(target && killChance(room, effectiveProfile2(def, kind, target, unit.attacksUsed ?? 0, true, isBoosted(room, unit)), target, profileWeights(def, kind, unit.attacksUsed ?? 0)) >= 0.5))
@@ -2686,6 +2743,26 @@ function aiTransportStep(room) {
   }
   return false;
 }
+function aiPathDistances(room, objective) {
+  const dist = new Map([[key(objective[0], objective[1]), 0]]);
+  const queue = [objective];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (!cur)
+      break;
+    const cost = dist.get(key(cur[0], cur[1])) ?? 0;
+    for (const [nc, nr] of neighbors(room, cur[0], cur[1])) {
+      if (isBlocking(room, nc, nr) || baseAt(room, nc, nr) >= 0)
+        continue;
+      const next = cost + (isWire(room, nc, nr) ? 2 : 1);
+      if ((dist.get(key(nc, nr)) ?? Infinity) <= next)
+        continue;
+      dist.set(key(nc, nr), next);
+      queue.push([nc, nr]);
+    }
+  }
+  return dist;
+}
 function aiPlayStep(room) {
   const ai = 1;
   const p = room.players[ai];
@@ -2774,6 +2851,8 @@ function aiPlayStep(room) {
       const foeArmored = visibleFoesFor(room, ai, aiVisibleNow).some((u) => isArmored(cardById(u.cardId)));
       if (foeArmored && (def.explosive || def.explosiveAbility || hasAntiArmorBonus(def)))
         score += 16;
+      if (room.mode === "destruction" && (def.explosive || def.explosiveAbility))
+        score += 22;
       if (foeArmored && def.id === "jeep")
         score += 8;
       if (allies.length === 0 && expectedAmount2(def.damage2) <= 1 && !def.heal2)
@@ -2877,10 +2956,13 @@ function aiPlayStep(room) {
     const currentDist = hexDist([unit.col, unit.row], objective);
     if (currentDist <= desired && visibleFoes.length > 0 && !def.heal2)
       continue;
+    const pathDist = aiPathDistances(room, objective);
+    const currentPath = pathDist.get(key(unit.col, unit.row)) ?? currentDist;
     for (const k of reachable(room, unit)) {
       const [c = -1, r = -1] = k.split(",").map(Number);
       const dist = hexDist([c, r], objective);
-      let gain = Math.abs(currentDist - desired) - Math.abs(dist - desired);
+      const path = pathDist.get(k) ?? dist;
+      let gain = Math.abs(currentDist - desired) - Math.abs(dist - desired) + (currentDist > desired ? Math.max(0, currentPath - path) * 0.9 : 0);
       if (dist <= def.range && currentDist > def.range)
         gain += 2;
       gain += (unit.col - c) * 0.35;
@@ -3300,7 +3382,7 @@ var RawActions = {
     }
   }),
   attack: defineAction({
-    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, mais aucun dégât à l'hélicoptère ni au drone en vol (centre et cases voisines) ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle ; tirer depuis une forêt ne révèle le tireur pendant 1 tour (tour adverse) que si sa propre case est éclairée pour l'adversaire (case sombre : il reste caché même en tirant vers une zone éclairée), puis il se recache au début de son tour suivant s'il reste en forêt, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours (tir normal \uD83C\uDFAF3), ordre de tir de l'Officier +½ cœur ce tour à un soldat ou véhicule armé allié à \uD83C\uDFAF2 qui n'a pas attaqué (recharge 2 tours), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
+    description: "Attaque ou soin dans la portée : lancer de dé serveur, dégâts propres à chaque carte selon [1-2]/[3-5]/[6] ; Soldat d'élite : 2 attaques par tour (arme principale puis pistolet dé1=0, dés2-5=0,5, dé6=1 cœur, cibles au choix, épuisé après la 2e) ; explosifs en zone étoile (lance-roquettes et mortier : case visée dégâts pleins, voisins -½ cœur, anti-blindé +½ ; grenade et kamikaze : zone pleine, anti-blindé +1), mortier en tir indirect sur n'importe quelle case à portée même vide ou non éclairée sans spotter, mais aucun dégât à l'hélicoptère ni au drone en vol (centre et cases voisines) ; troupe ennemie dans une forêt cachée (invisible et inciblable) sauf drone/hélicoptère/éclaireur à portée d'éclairage ou unité collée à elle ; tirer depuis une forêt ne révèle le tireur pendant 1 tour (tour adverse) que si sa propre case est éclairée pour l'adversaire (case sombre : il reste caché même en tirant vers une zone éclairée), puis il se recache au début de son tour suivant s'il reste en forêt, Grenade du Grenadier \uD83C\uDFAF2 en recharge 3 tours visant une case même vide/cachée (tir normal \uD83C\uDFAF3 sur cible révélée), bases Destruction à 8 cœurs prenant +½ cœur des explosifs ★ éclaboussure comprise, ordre de tir de l'Officier +½ cœur ce tour à un soldat ou véhicule armé allié à \uD83C\uDFAF2 qui n'a pas attaqué (recharge 2 tours), soin du Médecin +1 cœur sur un soldat allié et réparation de l'Ingénieur +1 cœur sur un véhicule allié (recharge 2 tours) ; blindage (véhicules et usine) : infanterie -1 cœur, tank +½ garanti, Jeep +½ à 50 % de chance par tir contre un blindé (annoncé au journal), hélicoptère/camion dégâts normaux sans bonus, explosion +½ artillerie / +1 grenade-kamikaze (drone sans blindage).",
     privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, uid: z.number().int(), col: z.number().int(), row: z.number().int(), attackKind: z.enum(["normale", "grenade", "soin", "mine", "boost"]).optional() }),
     response: z.object({ view: viewSchema }),
@@ -3316,7 +3398,7 @@ var RawActions = {
     }
   }),
   endTurn: defineAction({
-    description: "Termine le tour (aucune limite de temps par tour, jamais de fin automatique) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus (deck remélangé), jamais en Match à mort. En Match à mort, terminer avec 0 soldat/unité déployé compte 1 tour sans soldat, même sans carte déployable ; défaite à 3 tours consécutifs, déployer remet le compteur à zéro.",
+    description: "Termine le tour (aucune limite de temps par tour, jamais de fin automatique) : le joueur suivant reçoit son revenu (25 pièces, +5 tous les 2 rounds, plafond 45, production en plus) et pioche ; en Destruction seulement, une pioche vide se remplit une seule fois de plus avec les cartes perdues seulement (aucun doublon de main/plateau, quand au moins la moitié du deck est perdue), jamais en Match à mort. En Match à mort, terminer avec 0 soldat/unité déployé compte 1 tour sans soldat, même sans carte déployable ; défaite à 3 tours consécutifs, déployer remet le compteur à zéro.",
     privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs }),
     response: z.object({ view: viewSchema }),
