@@ -1,4 +1,4 @@
-// ../../../tmp/mow-build/actions-stubbed.ts
+// ../../../../tmp/mow-build/actions-stubbed.ts
 var defineAction = (x) => x;
 var chain = new Proxy(function() {}, { get: () => chain, apply: () => chain });
 var z = new Proxy({}, { get: () => chain });
@@ -937,8 +937,8 @@ function normalizeTransport(room) {
     }
   }
 }
-function newPlayer(name, tokenHash, deviceHash = null) {
-  return { name, tokenHash, deviceHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], drawRefillUsed: false, turnsStarted: 0, emptyTurns: 0 };
+function newPlayer(name, tokenHash, deviceHash = null, identityHash = null) {
+  return { name, tokenHash, deviceHash, identityHash, deck: [], ready: false, coins: 100, hand: [], drawPile: [], drawRefillUsed: false, turnsStarted: 0, emptyTurns: 0 };
 }
 async function hashToken(token) {
   const data = new TextEncoder().encode(token);
@@ -950,6 +950,21 @@ async function hashDeviceId(deviceId) {
   if (!deviceId)
     return null;
   return hashToken(`mate-of-war-device:${deviceId}`);
+}
+async function seatIdentityHash(ctx) {
+  const viewer = ctx.viewer;
+  if (!viewer)
+    return null;
+  let identity = null;
+  if (viewer.source === "peer")
+    identity = `peer:${viewer.museId}`;
+  else if (viewer.source === "local")
+    identity = viewer.onBehalfOf ? `peer:${viewer.onBehalfOf.museId}` : viewer.isOwner ? `owner:${viewer.ownerUserId}` : `local:${viewer.userId}`;
+  else if (viewer.isOwner)
+    identity = "owner:shared-link";
+  if (!identity)
+    return null;
+  return hashToken(`mate-of-war-seat:${identity}`);
 }
 var leaderboardPoints = (r) => (r.soloW + r.multiW) * 3 + r.soloD + r.multiD;
 var leaderboardGames = (r) => r.soloW + r.soloL + r.soloD + r.multiW + r.multiL + r.multiD;
@@ -1050,6 +1065,11 @@ async function leaderboardPayload(ctx, myHash) {
 async function recordFinishedRoom(ctx, room) {
   if (room.phase !== "fini" || room.winner === null || !(room.gameNumber && room.gameNumber > 0))
     return;
+  if (!room.solo) {
+    const [a, b] = room.players;
+    if (a?.identityHash && b?.identityHash && a.identityHash === b.identityHash)
+      return;
+  }
   const results = room.players.flatMap((player, idx) => player.isAI || !player.deviceHash ? [] : [{
     deviceHash: player.deviceHash,
     name: player.name.trim().slice(0, 20) || "Joueur",
@@ -2507,10 +2527,8 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     const payer = room.players[idx];
     if (!payer || payer.coins < MINE_COST)
       throw new Error(`\uD83D\uDCA3 Pas assez de pièces pour poser une mine : il faut ${MINE_COST} pièces, tu en as ${payer?.coins ?? 0}.`);
-    if (cellBlocked(room, col, row))
+    if (cellBlocked(room, col, row) || (room.mines ?? []).some((m) => m.col === col && m.row === row))
       throw new Error("\uD83D\uDCA3 Impossible de poser une mine ici : il faut une case libre voisine, sans obstacle, unité ni base.");
-    if ((room.mines ?? []).some((m) => m.col === col && m.row === row))
-      throw new Error("\uD83D\uDCA3 Impossible de poser une mine ici.");
     payer.coins -= MINE_COST;
     room.nextMineId ??= 1;
     room.mines = [...room.mines ?? [], { id: room.nextMineId++, owner: idx, col, row }];
@@ -2557,9 +2575,10 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     return;
   }
   const isMortar = unit.cardId === "mortier";
+  const invalidTarget = "\uD83C\uDFAF Cible invalide : vise une unité ennemie révélée à portée. \uD83C\uDF2B️ Une case dans le brouillard ou une troupe cachée en forêt ne peut pas être visée directement : avance un éclaireur, un drone, un hélicoptère ou un allié pour l'éclairer. Seul le mortier tire dans le brouillard, et la grenade vise une case.";
   const aimedUnit = unitAt(room, col, row);
   if (!isMortar && !isGrenade && !(aimedUnit !== undefined && isForestShotRevealed(room, aimedUnit)) && (!visibleCellsFor(room, idx).some(([c, r]) => c === col && r === row) || aimedUnit !== undefined && isForestHiddenFrom(room, aimedUnit, idx)))
-    throw new Error("\uD83C\uDF2B️ Cible non révélée : avance un éclaireur ou un allié pour l'éclairer avant de tirer. \uD83C\uDF32 Une troupe dans une forêt reste cachée sauf si un drone, un hélicoptère ou un éclaireur l'éclaire, ou si une de tes unités est collée à elle. Seul le mortier tire dans le brouillard.");
+    throw new Error(invalidTarget);
   const isExplosive = def.explosive || isGrenade;
   const targetUnit = unitAt(room, col, row);
   const targetBase = baseAt(room, col, row);
@@ -2578,9 +2597,9 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
         throw new Error("Tu ne peux pas lancer ta grenade sur ta propre base.");
     } else {
       if (!targetUnit && targetBase < 0 && room.mode === "destruction")
-        throw new Error("Vise une unité ou une base : l'explosion part de la case visée.");
+        throw new Error(invalidTarget);
       if (!targetUnit && room.mode === "mort")
-        throw new Error("Vise une unité : l'explosion part de sa case.");
+        throw new Error(invalidTarget);
       if (targetUnit && targetUnit.owner === idx && unit.cardId !== "kamikaze")
         throw new Error("Tu ne peux pas viser ta propre unité.");
     }
@@ -2588,7 +2607,7 @@ function performAttack(room, idx, unit, col, row, kind = "normale") {
     if (!targetUnit) {
       if (targetBase >= 0)
         throw new Error("Les bases ne prennent des dégâts que par les explosifs ★ (pour le Grenadier : sa capacité Grenade, quand elle est prête).");
-      throw new Error(def.range === 0 ? "Cette carte ne peut pas attaquer." : "Aucune unité ennemie sur cette case.");
+      throw new Error(invalidTarget);
     }
     if (targetUnit.owner === idx)
       throw new Error("Tu ne peux pas attaquer ta propre unité.");
@@ -3452,7 +3471,7 @@ var RawActions = {
         mapSize: args.mapSize ?? "moyen",
         mode: "mort",
         phase: "lobby",
-        players: [newPlayer(args.name, await hashToken(token), deviceHash)],
+        players: [newPlayer(args.name, await hashToken(token), deviceHash, await seatIdentityHash(ctx))],
         turn: 0,
         turnNumber: 1,
         units: [],
@@ -3528,7 +3547,7 @@ var RawActions = {
       const deviceHash = await hashDeviceId(args.deviceId);
       if (deviceHash)
         await ensureLeaderboardPlayerBestEffort(ctx, deviceHash, args.name);
-      room.players.push(newPlayer(args.name, await hashToken(token), deviceHash));
+      room.players.push(newPlayer(args.name, await hashToken(token), deviceHash, await seatIdentityHash(ctx)));
       pushLog(room, `\uD83D\uDC4B ${args.name} a rejoint le salon.`);
       await saveRoom(ctx, room);
       return { code: room.code, token, view: viewFor(room, 1) };
@@ -3863,6 +3882,8 @@ var RawActions = {
         throw new Error("Seul l'hôte peut ramener tout le monde au lobby.");
       if (room.phase === "lobby")
         throw new Error("Vous êtes déjà dans le lobby.");
+      if (room.phase !== "fini")
+        throw new Error("La partie est en cours : le retour au lobby n'est possible qu'après la fin de la partie.");
       room.phase = "lobby";
       room.soloPausedAt = null;
       room.units = [];
