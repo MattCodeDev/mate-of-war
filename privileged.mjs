@@ -1,4 +1,4 @@
-// ../../tmp/mow-build/privileged-stubbed.ts
+// privileged-stubbed.ts
 import { neon } from "@neondatabase/serverless";
 var definePrivilegedContracts = (x) => x;
 var definePrivilegedHandlers = (_contracts, handlers) => handlers;
@@ -141,13 +141,6 @@ async function external(timeoutMs = 8000) {
   await ensureSchema(url);
   return externalSql(url, timeoutMs);
 }
-async function sha256Hex(value) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function legacyHash(name) {
-  return sha256Hex(`mate-of-war-legacy:${name.trim().toLowerCase()}`);
-}
 function playerRow(row) {
   const num = (value) => {
     const n = Number(value);
@@ -195,29 +188,10 @@ var privilegedHandlers = definePrivilegedHandlers(privileged, {
         if (!sql)
           return { operation: "ensure", configured: false, error: null };
         const now = Date.now();
-        const legacy = await legacyHash(args.name);
-        await sql.transaction([
-          sql`INSERT INTO mate_of_war_leaderboard_players (device_hash, name, created_at, updated_at)
-            VALUES (${args.deviceHash}, ${args.name}, ${now}, ${now})
-            ON CONFLICT (device_hash) DO UPDATE SET name = EXCLUDED.name, updated_at = EXCLUDED.updated_at`,
-          sql`WITH claimed AS (
-              UPDATE mate_of_war_leaderboard_players AS current
-              SET solo_w = legacy.solo_w, solo_l = legacy.solo_l, solo_d = legacy.solo_d,
-                  multi_w = legacy.multi_w, multi_l = legacy.multi_l, multi_d = legacy.multi_d,
-                  streak = legacy.streak, best_streak = legacy.best_streak,
-                  created_at = LEAST(current.created_at, legacy.created_at),
-                  updated_at = ${now}
-              FROM mate_of_war_leaderboard_players AS legacy
-              WHERE current.device_hash = ${args.deviceHash}
-                AND legacy.device_hash = ${legacy}
-                AND legacy.device_hash <> current.device_hash
-                AND current.solo_w + current.solo_l + current.solo_d
-                  + current.multi_w + current.multi_l + current.multi_d = 0
-              RETURNING legacy.device_hash
-            )
-            DELETE FROM mate_of_war_leaderboard_players
-            WHERE device_hash IN (SELECT device_hash FROM claimed)`
-        ]);
+        await sql`
+          INSERT INTO mate_of_war_leaderboard_players (device_hash, name, created_at, updated_at)
+          VALUES (${args.deviceHash}, ${args.name}, ${now}, ${now})
+          ON CONFLICT (device_hash) DO UPDATE SET name = EXCLUDED.name, updated_at = EXCLUDED.updated_at`;
         return { operation: "ensure", configured: true, error: null };
       } catch (error) {
         return { operation: "ensure", configured: true, error: unavailable(error) };

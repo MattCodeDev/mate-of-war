@@ -200,6 +200,7 @@ const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; chars
   ".css":"text/css; charset=utf-8", ".png":"image/png", ".webp":"image/webp",
   ".jpg":"image/jpeg", ".svg":"image/svg+xml", ".json":"application/json" };
 
+const b64Cache = new Map();
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/actions" && req.method === "POST") {
@@ -222,6 +223,12 @@ const server = http.createServer(async (req, res) => {
   }
   let file = url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
   const full = path.normalize(path.join(pub, file));
+  // Assets binaires livrés en base64 texte (.b64) : décodés à la volée, octets identiques.
+  if (full.startsWith(pub) && !fs.existsSync(full) && fs.existsSync(full + ".b64")) {
+    if (!b64Cache.has(full)) b64Cache.set(full, Buffer.from(fs.readFileSync(full + ".b64", "utf8"), "base64"));
+    res.setHeader("content-type", MIME[path.extname(full)] || "application/octet-stream");
+    return res.end(b64Cache.get(full));
+  }
   if (!full.startsWith(pub) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
     // SPA fallback
     const index = path.join(pub, "index.html");
