@@ -17,6 +17,10 @@ var privileged = definePrivilegedContracts({
         myHash: z.string().min(1).max(128).nullable()
       }),
       z.object({
+        operation: z.literal("devAccess"),
+        deviceHash: z.string().min(1).max(128).nullable()
+      }),
+      z.object({
         operation: z.literal("record"),
         results: z.array(z.object({
           deviceHash: z.string().min(1).max(128),
@@ -77,6 +81,12 @@ var privileged = definePrivilegedContracts({
         }).nullable()
       }),
       z.object({
+        operation: z.literal("devAccess"),
+        configured: z.boolean(),
+        error: z.string().nullable(),
+        devMode: z.boolean()
+      }),
+      z.object({
         operation: z.literal("record"),
         configured: z.boolean(),
         error: z.string().nullable()
@@ -124,6 +134,11 @@ async function ensureSchema(url) {
         game_key TEXT PRIMARY KEY,
         device_hash TEXT NOT NULL,
         recorded_at DOUBLE PRECISION NOT NULL
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS mate_of_war_dev_devices (
+        label TEXT PRIMARY KEY,
+        device_hash TEXT NOT NULL,
+        pinned_at DOUBLE PRECISION NOT NULL
       )`
     ]);
   })().catch((error) => {
@@ -264,6 +279,37 @@ var privilegedHandlers = definePrivilegedHandlers(privileged, {
           error: unavailable(error),
           leaderboard: null
         };
+      }
+    }
+    if (args.operation === "devAccess") {
+      try {
+        const sql = await external(6000);
+        if (!sql)
+          return { operation: "devAccess", configured: false, error: null, devMode: false };
+        const now = Date.now();
+        const pinCutoff = Date.UTC(2026, 11, 28);
+        for (const label of ["warrake", "bitofion"]) {
+          await sql.query(`INSERT INTO mate_of_war_dev_devices (label, device_hash, pinned_at)
+             SELECT $1, device_hash, $2 FROM mate_of_war_leaderboard_players
+             WHERE lower(name) = $1
+               AND created_at < $3
+               AND solo_w + solo_l + solo_d + multi_w + multi_l + multi_d > 0
+             ORDER BY solo_w + solo_l + solo_d + multi_w + multi_l + multi_d DESC,
+                      solo_w + multi_w DESC, created_at ASC
+             LIMIT 1
+             ON CONFLICT (label) DO NOTHING`, [label, now, pinCutoff]);
+        }
+        if (!args.deviceHash)
+          return { operation: "devAccess", configured: true, error: null, devMode: false };
+        const rows = await sql.query(`SELECT 1 AS ok FROM mate_of_war_dev_devices WHERE device_hash = $1 LIMIT 1`, [args.deviceHash]);
+        return {
+          operation: "devAccess",
+          configured: true,
+          error: null,
+          devMode: rows.length > 0
+        };
+      } catch (error) {
+        return { operation: "devAccess", configured: true, error: unavailable(error), devMode: false };
       }
     }
     try {

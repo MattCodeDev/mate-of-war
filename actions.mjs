@@ -1871,7 +1871,21 @@ var leaderboardSchema = z.object({
   me: leaderboardEntrySchema.nullable(),
   totalPlayers: z.number()
 });
+async function resolveDevMode(ctx, deviceHash) {
+  const external = await ctx.executePrivileged(privileged.externalLeaderboard, {
+    operation: "devAccess",
+    deviceHash
+  });
+  if (external.operation !== "devAccess")
+    return false;
+  if (!external.configured)
+    return true;
+  if (external.error)
+    return false;
+  return external.devMode;
+}
 async function ensureLeaderboardPlayer(ctx, deviceHash, rawName) {
+  const devMode = await resolveDevMode(ctx, deviceHash);
   const name = rawName.trim().slice(0, 20) || "Joueur";
   const external = await ctx.executePrivileged(privileged.externalLeaderboard, {
     operation: "ensure",
@@ -1881,11 +1895,12 @@ async function ensureLeaderboardPlayer(ctx, deviceHash, rawName) {
   if (external.error)
     throw new Error(external.error);
   if (external.configured)
-    return;
+    return devMode;
   const db = ctx.db();
   const now = Date.now();
   await db.insert(schema.leaderboardPlayers).values({ deviceHash, name, createdAt: now, updatedAt: now }).onConflictDoNothing();
   await db.update(schema.leaderboardPlayers).set({ name, updatedAt: now }).where(eq(schema.leaderboardPlayers.deviceHash, deviceHash));
+  return devMode;
 }
 async function ensureLeaderboardPlayerBestEffort(ctx, deviceHash, rawName) {
   try {
@@ -5802,19 +5817,18 @@ var RawActions = {
     description: "Classement global durable de tous les joueurs, sans compte : top 50 par points (victoire 3, égalité 1), ma place et mes stats, conservés hors du disque éphémère de l'hébergeur quand la base externe est configurée. L'identifiant d'appareil local (jamais l'IP, seul son hash est gardé) retrouve ma ligne ; le pseudo envoyé la renomme sans créer de nouvelle ligne.",
     privileged: [privileged.externalLeaderboard],
     request: z.object({ deviceId: deviceIdArg, name: z.string().trim().max(20).optional() }),
-    response: z.object({ leaderboard: leaderboardSchema }),
+    response: z.object({ leaderboard: leaderboardSchema, devMode: z.boolean() }),
     async handler(ctx, args) {
       const deviceHash = await hashDeviceId(args.deviceId);
-      if (deviceHash && args.name)
-        await ensureLeaderboardPlayer(ctx, deviceHash, args.name);
-      return { leaderboard: await leaderboardPayload(ctx, deviceHash) };
+      const devMode = deviceHash && args.name ? await ensureLeaderboardPlayer(ctx, deviceHash, args.name) : await resolveDevMode(ctx, deviceHash);
+      return { leaderboard: await leaderboardPayload(ctx, deviceHash), devMode };
     }
   }),
   syncLeaderboard: defineAction({
     description: "Lie ce joueur du salon à son identifiant d'appareil pour le classement global (salons créés avant le classement global, reprise sur un autre appareil), renomme sa ligne au pseudo actuel et enregistre le résultat si la partie est terminée — une seule fois par partie et par place, jamais en double.",
     privileged: [privileged.externalLeaderboard],
     request: z.object({ ...authArgs, deviceId: z.string().trim().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/), name: z.string().trim().max(20).optional() }),
-    response: z.object({ leaderboard: leaderboardSchema }),
+    response: z.object({ leaderboard: leaderboardSchema, devMode: z.boolean() }),
     async handler(ctx, args) {
       const { room, idx } = await authPlayer(ctx, args.code, args.token);
       const deviceHash = await hashDeviceId(args.deviceId);
@@ -5823,13 +5837,13 @@ var RawActions = {
       const player = room.players[idx];
       if (!player)
         throw new Error("Joueur introuvable.");
-      await ensureLeaderboardPlayer(ctx, deviceHash, args.name || player.name);
+      const devMode = await ensureLeaderboardPlayer(ctx, deviceHash, args.name || player.name);
       if (player.deviceHash !== deviceHash) {
         player.deviceHash = deviceHash;
         await saveRoom(ctx, room, false, false);
       }
       await recordFinishedRoom(ctx, room);
-      return { leaderboard: await leaderboardPayload(ctx, deviceHash) };
+      return { leaderboard: await leaderboardPayload(ctx, deviceHash), devMode };
     }
   }),
   setSoloPaused: defineAction({
