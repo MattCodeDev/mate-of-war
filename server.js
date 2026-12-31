@@ -1,7 +1,9 @@
-// Mate of War — portage exact de la version Muse.
-// Client compilé Muse servi tel quel depuis public/ ; logique de jeu portée
-// telle quelle depuis server/src/actions.ts (actions.mjs). Seul le transport
-// change : POST /actions {action,args} -> {data} | {error}.
+// Mate of War v1.72 — portage exact de la version Muse.
+// Client compilé Muse v1.72 servi tel quel depuis public/ (HTML/CSS/JS,
+// images et musiques MP3 en .b64 texte décodés à la volée, octets
+// identiques) ; logique de jeu portée telle quelle depuis
+// server/src/actions.ts (actions.mjs). Seul le transport change :
+// POST /actions {action,args} -> {data} | {error}.
 // Base de données : salons en mémoire (comme avant). Classement global :
 // si MATE_OF_WAR_LEADERBOARD_DATABASE_URL est défini (Neon Postgres,
 // variable d'environnement Render uniquement, jamais commitée), toutes
@@ -184,6 +186,19 @@ function makeDb() {
 
 // Contexte compatible avec actions.ts (ctx.db + ctx.invalidateQueries
 // + ctx.executePrivileged branché sur les handlers privilégiés Neon).
+//
+// BUILD PUBLIC (v1.72) — verrouillage fail-closed : dans Muse, l'absence
+// de base externe signifie « prototype » (mode développeur Histoire ouvert,
+// tout débloqué). Ce serveur-ci est le build public : il ne doit JAMAIS
+// hériter de ce comportement. Si Neon n'est pas configuré (variable
+// absente, staging local), devAccess répond donc « configuré, devMode
+// false » : chapitres Histoire verrouillés, pas de « Passer la mission »,
+// déblocages campagne normaux, pour tout le monde. Quand Neon est
+// configuré (Render), la réponse vient telle quelle de privileged.mjs :
+// seuls les appareils épinglés de Warrake et Bitofion (table
+// mate_of_war_dev_devices, liés à l'appareil, pas au pseudo) ont le mode
+// développeur, et allUnlocked reste false pour tous (actions.mjs).
+// Le classement sans Neon retombe sur le fichier JSON local, comme avant.
 const ctx = {
   invalidateQueries() {},
   db: () => makeDb(),
@@ -192,13 +207,18 @@ const ctx = {
     const handler = name && privilegedHandlers[name];
     if (typeof handler !== "function")
       throw new Error("Fonction privilégiée inconnue : " + String(name));
-    return handler(args);
+    const result = await handler(args);
+    if (args?.operation === "devAccess" && result && result.configured === false)
+      return { operation: "devAccess", configured: true, error: null, devMode: false };
+    return result;
   },
 };
 
 const MIME = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8",
   ".css":"text/css; charset=utf-8", ".png":"image/png", ".webp":"image/webp",
-  ".jpg":"image/jpeg", ".svg":"image/svg+xml", ".json":"application/json" };
+  ".jpg":"image/jpeg", ".jpeg":"image/jpeg", ".gif":"image/gif",
+  ".svg":"image/svg+xml", ".json":"application/json",
+  ".mp3":"audio/mpeg", ".wav":"audio/wav", ".ogg":"audio/ogg" };
 
 const b64Cache = new Map();
 const server = http.createServer(async (req, res) => {
@@ -239,4 +259,4 @@ const server = http.createServer(async (req, res) => {
   res.end(fs.readFileSync(full));
 });
 const port = process.env.PORT || 3000;
-server.listen(port, () => console.log("Mate of War exact sur le port " + port));
+server.listen(port, () => console.log("Mate of War v1.72 exact sur le port " + port));

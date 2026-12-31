@@ -1,4 +1,4 @@
-// privileged-stubbed.ts
+// ../../tmp/mow-v172-build/privileged-stubbed.ts
 import { neon } from "@neondatabase/serverless";
 var definePrivilegedContracts = (x) => x;
 var definePrivilegedHandlers = (_contracts, handlers) => handlers;
